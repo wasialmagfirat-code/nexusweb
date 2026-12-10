@@ -1,0 +1,2250 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>NexusOS // Command Center & Media Portal</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Lucide Icons -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <!-- Google Fonts: Inter & JetBrains Mono -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          },
+          colors: {
+            accent: 'var(--accent-color)',
+            accentGlow: 'var(--accent-glow)',
+          }
+        }
+      }
+    }
+  </script>
+
+  <style>
+    :root {
+      --accent-color: #06b6d4;
+      --accent-glow: rgba(6, 182, 212, 0.35);
+      --bg-primary: #090d16;
+      --bg-secondary: #111827;
+      --bg-card: rgba(17, 24, 39, 0.75);
+      --border-color: rgba(255, 255, 255, 0.08);
+      --text-primary: #f8fafc;
+      --text-secondary: #94a3b8;
+      --glass-blur: 16px;
+    }
+
+    html.light-theme {
+      --bg-primary: #f1f5f9;
+      --bg-secondary: #ffffff;
+      --bg-card: rgba(255, 255, 255, 0.88);
+      --border-color: rgba(15, 23, 42, 0.1);
+      --text-primary: #0f172a;
+      --text-secondary: #475569;
+    }
+
+    body {
+      background-color: var(--bg-primary);
+      color: var(--text-primary);
+      font-family: 'Inter', sans-serif;
+      transition: background-color 0.3s ease, color 0.3s ease;
+      overflow-x: hidden;
+    }
+
+    .glass-panel {
+      background: var(--bg-card);
+      backdrop-filter: blur(var(--glass-blur));
+      -webkit-backdrop-filter: blur(var(--glass-blur));
+      border: 1px solid var(--border-color);
+    }
+
+    .sidebar-bg {
+      background: var(--bg-secondary);
+      border-color: var(--border-color);
+    }
+
+    .accent-bg { background-color: var(--accent-color); }
+    .accent-text { color: var(--accent-color); }
+    .accent-border { border-color: var(--accent-color); }
+    .accent-shadow { box-shadow: 0 0 20px var(--accent-glow); }
+
+    .nav-item.active {
+      background: linear-gradient(90deg, var(--accent-glow) 0%, transparent 100%);
+      border-left: 3px solid var(--accent-color);
+      color: var(--accent-color);
+    }
+
+    .page-section {
+      display: none;
+      animation: fadeSlideIn 0.32s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+    .page-section.active { display: block; }
+
+    @keyframes fadeSlideIn {
+      from { opacity: 0; transform: translateY(10px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    /* Custom Range Sliders */
+    input[type="range"] {
+      -webkit-appearance: none;
+      background: rgba(148, 163, 184, 0.25);
+      height: 6px;
+      border-radius: 999px;
+      outline: none;
+    }
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      width: 16px;
+      height: 16px;
+      border-radius: 50%;
+      background: var(--accent-color);
+      cursor: pointer;
+      box-shadow: 0 0 10px var(--accent-glow);
+      transition: transform 0.15s ease;
+    }
+    input[type="range"]::-webkit-slider-thumb:hover { transform: scale(1.2); }
+
+    /* Custom Scrollbar */
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: rgba(148, 163, 184, 0.3); border-radius: 999px; }
+    ::-webkit-scrollbar-thumb:hover { background: var(--accent-color); }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col md:flex-row selection:bg-cyan-500 selection:text-white">
+
+  <!-- Toast Notification Container -->
+  <div id="toast-container" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+  <!-- Mobile Top Header -->
+  <header class="md:hidden sidebar-bg border-b px-4 py-3 flex items-center justify-between sticky top-0 z-40">
+    <div class="flex items-center gap-2.5">
+      <div class="w-8 h-8 rounded-lg accent-bg flex items-center justify-center text-slate-950 font-bold accent-shadow">
+        <i data-lucide="cpu" class="w-5 h-5"></i>
+      </div>
+      <span class="font-bold text-lg tracking-tight">Nexus<span class="accent-text">OS</span></span>
+    </div>
+    <button id="mobile-menu-btn" class="p-2 rounded-lg hover:bg-slate-800/40 transition" aria-label="Toggle Menu">
+      <i data-lucide="menu" class="w-6 h-6"></i>
+    </button>
+  </header>
+
+  <!-- Persistent Sidebar Navigation -->
+  <aside id="sidebar" class="sidebar-bg border-r w-full md:w-64 lg:w-72 flex-shrink-0 flex flex-col justify-between fixed md:sticky top-[57px] md:top-0 h-[calc(100vh-57px)] md:h-screen z-30 transform -translate-x-full md:translate-x-0 transition-transform duration-300 ease-in-out">
+    <div>
+      <!-- Brand Logo (Desktop) -->
+      <div class="hidden md:flex items-center gap-3 px-6 py-6 border-b border-slate-800/40">
+        <div class="w-10 h-10 rounded-xl accent-bg flex items-center justify-center text-slate-950 font-extrabold accent-shadow">
+          <i data-lucide="cpu" class="w-6 h-6"></i>
+        </div>
+        <div>
+          <h1 class="font-extrabold text-xl tracking-tight leading-none">Nexus<span class="accent-text">OS</span></h1>
+          <p class="text-[11px] opacity-60 mt-1 font-mono flex items-center gap-1.5">
+            <span id="cloud-status-dot" class="w-2 h-2 rounded-full bg-amber-400"></span>
+            <span id="cloud-status-text">CONNECTING...</span>
+          </p>
+        </div>
+      </div>
+
+      <!-- Navigation Links -->
+      <nav class="p-3 space-y-1.5 mt-2">
+        <button onclick="navigateTo('dashboard')" data-nav="dashboard" class="nav-item active w-full flex items-center gap-3.5 px-4 py-3 rounded-xl text-sm font-medium transition-all hover:bg-slate-500/10">
+          <i data-lucide="layout-dashboard" class="w-5 h-5"></i>
+          <span>Command Center</span>
+        </button>
+
+        <button onclick="navigateTo('music')" data-nav="music" class="nav-item w-full flex items-center gap-3.5 px-4 py-3 rounded-xl text-sm font-medium transition-all hover:bg-slate-500/10">
+          <i data-lucide="music" class="w-5 h-5"></i>
+          <span>Synth Music</span>
+          <span id="nav-playing-indicator" class="hidden ml-auto w-2 h-2 rounded-full accent-bg animate-ping"></span>
+        </button>
+
+        <button onclick="navigateTo('video')" data-nav="video" class="nav-item w-full flex items-center gap-3.5 px-4 py-3 rounded-xl text-sm font-medium transition-all hover:bg-slate-500/10">
+          <i data-lucide="play-circle" class="w-5 h-5"></i>
+          <span>Holo Video</span>
+        </button>
+
+        <button onclick="navigateTo('tools')" data-nav="tools" class="nav-item w-full flex items-center gap-3.5 px-4 py-3 rounded-xl text-sm font-medium transition-all hover:bg-slate-500/10">
+          <i data-lucide="wrench" class="w-5 h-5"></i>
+          <span>Cyber Tools</span>
+        </button>
+
+        <button onclick="navigateTo('profile')" data-nav="profile" class="nav-item w-full flex items-center gap-3.5 px-4 py-3 rounded-xl text-sm font-medium transition-all hover:bg-slate-500/10">
+          <i data-lucide="user" class="w-5 h-5"></i>
+          <span>Explorer Profile</span>
+        </button>
+
+        <button onclick="navigateTo('settings')" data-nav="settings" class="nav-item w-full flex items-center gap-3.5 px-4 py-3 rounded-xl text-sm font-medium transition-all hover:bg-slate-500/10">
+          <i data-lucide="sliders" class="w-5 h-5"></i>
+          <span>System Settings</span>
+        </button>
+
+        <button onclick="navigateTo('contact')" data-nav="contact" class="nav-item w-full flex items-center gap-3.5 px-4 py-3 rounded-xl text-sm font-medium transition-all hover:bg-slate-500/10">
+          <i data-lucide="message-square" class="w-5 h-5"></i>
+          <span>Message Owner</span>
+          <span id="nav-unread-replies" class="hidden ml-auto px-2 py-0.5 text-[10px] font-bold rounded-full accent-bg text-slate-950">0</span>
+        </button>
+      </nav>
+    </div>
+
+    <!-- Mini User Status Card at Bottom of Sidebar -->
+    <div class="p-4 border-t border-slate-800/40">
+      <div onclick="navigateTo('profile')" class="glass-panel p-3 rounded-xl flex items-center gap-3 cursor-pointer hover:border-slate-500/40 transition">
+        <div id="sidebar-avatar" class="w-10 h-10 rounded-full accent-bg/20 border accent-border flex items-center justify-center text-xl overflow-hidden">
+          🚀
+        </div>
+        <div class="overflow-hidden flex-1">
+          <p id="sidebar-username" class="text-sm font-semibold truncate">CyberExplorer</p>
+          <p id="sidebar-handle" class="text-xs opacity-60 truncate font-mono">@explorer</p>
+        </div>
+        <i data-lucide="chevron-right" class="w-4 h-4 opacity-50"></i>
+      </div>
+    </div>
+  </aside>
+
+  <!-- Main Content Viewport -->
+  <main class="flex-1 min-w-0 p-4 sm:p-6 lg:p-8 max-w-7xl mx-auto w-full space-y-5">
+
+    <!-- Live System Status & Maintenance Banner (Synced from Admin Studio) -->
+    <div id="system-status-banner" class="hidden glass-panel rounded-2xl px-4 py-3 border flex items-center justify-between gap-3 transition-all">
+      <div class="flex items-center gap-3 min-w-0">
+        <span id="system-status-dot" class="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-pulse flex-shrink-0"></span>
+        <span id="system-status-mode" class="px-2 py-0.5 rounded-md text-[10px] font-mono font-bold uppercase tracking-wider bg-emerald-500/20 text-emerald-300 flex-shrink-0">ONLINE</span>
+        <p id="system-status-text" class="text-xs sm:text-sm font-medium truncate">All NexusOS systems operational.</p>
+      </div>
+      <button onclick="document.getElementById('system-status-banner').classList.add('hidden')" class="text-xs opacity-60 hover:opacity-100 p-1 flex-shrink-0" title="Dismiss banner">
+        <i data-lucide="x" class="w-4 h-4"></i>
+      </button>
+    </div>
+
+    <!-- ========================================================= -->
+    <!-- 1. COMMAND CENTER & MEDIA HUB DASHBOARD (NEW HOME)        -->
+    <!-- ========================================================= -->
+    <section id="page-dashboard" class="page-section active space-y-6">
+      <!-- Top Greeting & Live Digital Clock -->
+      <div class="glass-panel rounded-2xl p-6 flex flex-col lg:flex-row lg:items-center justify-between gap-4 border-l-4 accent-border">
+        <div>
+          <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs font-mono bg-slate-500/10 accent-text mb-2">
+            <span class="w-2 h-2 rounded-full accent-bg animate-pulse"></span>
+            NEXUSOS // COMMAND CENTER
+          </div>
+          <h2 id="dashboard-greeting" class="text-2xl sm:text-3xl font-extrabold tracking-tight">Welcome back, CyberExplorer</h2>
+          <p class="text-sm opacity-70 mt-1">Your personal media hub, productivity utilities, and direct owner transmission line.</p>
+        </div>
+
+        <div class="glass-panel px-5 py-3.5 rounded-2xl text-left lg:text-right flex-shrink-0">
+          <p id="live-clock" class="text-2xl sm:text-3xl font-extrabold font-mono accent-text tracking-wider">00:00:00</p>
+          <p id="live-date" class="text-xs font-mono opacity-65 mt-0.5">Loading date...</p>
+        </div>
+      </div>
+
+      <!-- Quick-Launch Cards -->
+      <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
+        <button onclick="navigateTo('music')" class="glass-panel p-4 rounded-2xl text-left hover:border-cyan-400/50 transition group">
+          <div class="w-10 h-10 rounded-xl accent-bg/20 border accent-border flex items-center justify-center accent-text mb-3 group-hover:scale-110 transition">
+            <i data-lucide="music" class="w-5 h-5"></i>
+          </div>
+          <p class="font-bold text-sm">Synth Music</p>
+          <p class="text-xs opacity-60 mt-0.5">Play synth, MP3 & streams</p>
+        </button>
+
+        <button onclick="navigateTo('video')" class="glass-panel p-4 rounded-2xl text-left hover:border-cyan-400/50 transition group">
+          <div class="w-10 h-10 rounded-xl accent-bg/20 border accent-border flex items-center justify-center accent-text mb-3 group-hover:scale-110 transition">
+            <i data-lucide="play-circle" class="w-5 h-5"></i>
+          </div>
+          <p class="font-bold text-sm">Holo Video</p>
+          <p class="text-xs opacity-60 mt-0.5">YouTube, MP4 & local clips</p>
+        </button>
+
+        <button onclick="navigateTo('tools')" class="glass-panel p-4 rounded-2xl text-left hover:border-cyan-400/50 transition group">
+          <div class="w-10 h-10 rounded-xl accent-bg/20 border accent-border flex items-center justify-center accent-text mb-3 group-hover:scale-110 transition">
+            <i data-lucide="wrench" class="w-5 h-5"></i>
+          </div>
+          <p class="font-bold text-sm">Cyber Tools</p>
+          <p class="text-xs opacity-60 mt-0.5">Pomodoro, Tasks & Calc</p>
+        </button>
+
+        <button onclick="navigateTo('contact')" class="glass-panel p-4 rounded-2xl text-left hover:border-cyan-400/50 transition group">
+          <div class="w-10 h-10 rounded-xl accent-bg/20 border accent-border flex items-center justify-center accent-text mb-3 group-hover:scale-110 transition">
+            <i data-lucide="send" class="w-5 h-5"></i>
+          </div>
+          <p class="font-bold text-sm">Message Owner</p>
+          <p class="text-xs opacity-60 mt-0.5">Direct chat & live replies</p>
+        </button>
+      </div>
+
+      <!-- Main Dashboard Grid: Announcements + Scratchpad + Media Preview -->
+      <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        <!-- Featured Announcements / Updates Board (Synced with Cloud) -->
+        <div class="lg:col-span-2 glass-panel rounded-2xl p-6 space-y-4">
+          <div class="flex items-center justify-between">
+            <h3 class="font-bold text-lg flex items-center gap-2">
+              <i data-lucide="megaphone" class="w-5 h-5 accent-text"></i>
+              Live Announcements & Updates
+            </h3>
+            <span class="text-[11px] font-mono px-2.5 py-1 rounded-full bg-slate-500/15 accent-text">CLOUD SYNCED</span>
+          </div>
+
+          <div id="announcements-list" class="space-y-3 max-h-72 overflow-y-auto pr-1">
+            <!-- Populated dynamically via Firestore + fallback defaults -->
+          </div>
+        </div>
+
+        <!-- Quick Notes / Scratchpad Widget -->
+        <div class="glass-panel rounded-2xl p-6 flex flex-col justify-between space-y-4">
+          <div class="flex items-center justify-between">
+            <h3 class="font-bold text-base flex items-center gap-2">
+              <i data-lucide="sticky-note" class="w-5 h-5 accent-text"></i>
+              Quick Scratchpad
+            </h3>
+            <span id="scratchpad-status" class="text-[11px] font-mono opacity-60">Saved</span>
+          </div>
+
+          <textarea id="dashboard-scratchpad" rows="7" placeholder="Jot down quick notes, lyrics, links, or ideas here... (Auto-saved locally)" class="w-full p-3.5 rounded-xl bg-slate-900/60 border border-slate-700/60 text-sm outline-none focus:border-cyan-400 resize-none flex-1"></textarea>
+
+          <div class="flex items-center justify-between text-xs opacity-60 font-mono">
+            <span id="scratchpad-chars">0 chars</span>
+            <button onclick="clearScratchpad()" class="text-rose-400 hover:underline">Clear Note</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Featured Media Quick-Play Previews -->
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+        <div class="glass-panel rounded-2xl p-5 flex items-center justify-between gap-4">
+          <div class="flex items-center gap-4 overflow-hidden">
+            <div class="w-12 h-12 rounded-2xl accent-bg text-slate-950 flex items-center justify-center flex-shrink-0 accent-shadow">
+              <i data-lucide="disc-3" class="w-6 h-6"></i>
+            </div>
+            <div class="overflow-hidden">
+              <p class="text-[11px] font-mono accent-text uppercase">Featured Audio</p>
+              <h4 id="dash-featured-track" class="font-bold text-sm truncate">Neon Horizon (Synthwave)</h4>
+              <p class="text-xs opacity-65 truncate">Instant Web Audio Synth or Local MP3</p>
+            </div>
+          </div>
+          <button onclick="navigateTo('music'); startMusicEngine();" class="px-4 py-2 rounded-xl accent-bg text-slate-950 font-bold text-xs whitespace-nowrap hover:opacity-90 transition">
+            Play Now
+          </button>
+        </div>
+
+        <div class="glass-panel rounded-2xl p-5 flex items-center justify-between gap-4">
+          <div class="flex items-center gap-4 overflow-hidden">
+            <div class="w-12 h-12 rounded-2xl accent-bg/20 border accent-border accent-text flex items-center justify-center flex-shrink-0">
+              <i data-lucide="tv" class="w-6 h-6"></i>
+            </div>
+            <div class="overflow-hidden">
+              <p class="text-[11px] font-mono accent-text uppercase">Featured Stream</p>
+              <h4 id="dash-featured-video" class="font-bold text-sm truncate">Quantum Nebula Simulation</h4>
+              <p class="text-xs opacity-65 truncate">Watch YouTube, MP4, or Local Video</p>
+            </div>
+          </div>
+          <button onclick="navigateTo('video')" class="px-4 py-2 rounded-xl glass-panel border accent-border accent-text font-bold text-xs whitespace-nowrap hover:bg-slate-500/15 transition">
+            Watch
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ========================================================= -->
+    <!-- 2. MUSIC PAGE: SYNTHESIZER, LOCAL MP3 & CLOUD TRACKS      -->
+    <!-- ========================================================= -->
+    <section id="page-music" class="page-section space-y-6">
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div>
+          <h2 class="text-2xl sm:text-3xl font-extrabold tracking-tight">Synth Music Studio</h2>
+          <p class="text-sm opacity-70 mt-1">Play built-in procedural synths, upload local MP3/WAV files from your device, or stream URLs.</p>
+        </div>
+        <!-- Local Audio File Upload Button -->
+        <label class="cursor-pointer px-4 py-2.5 rounded-xl accent-bg text-slate-950 font-bold text-xs flex items-center gap-2 hover:opacity-90 transition accent-shadow self-start sm:self-auto">
+          <i data-lucide="upload" class="w-4 h-4"></i>
+          <span>Upload Local MP3 / WAV</span>
+          <input type="file" id="local-audio-input" accept="audio/*" multiple onchange="handleLocalAudioUpload(event)" class="hidden">
+        </label>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        <!-- Now Playing & Visualizer Card -->
+        <div class="lg:col-span-2 glass-panel rounded-2xl p-6 flex flex-col justify-between space-y-6">
+          <!-- Visualizer Canvas -->
+          <div class="relative h-48 sm:h-56 rounded-xl bg-slate-950/90 border border-slate-800 overflow-hidden flex items-end p-2">
+            <canvas id="audio-visualizer" class="w-full h-full block"></canvas>
+            <div class="absolute top-3 left-3 flex items-center gap-2 bg-slate-900/80 px-3 py-1 rounded-full text-xs font-mono">
+              <span id="audio-status-dot" class="w-2 h-2 rounded-full bg-slate-500"></span>
+              <span id="audio-status-text">STANDBY</span>
+            </div>
+          </div>
+
+          <!-- Track Info -->
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div class="overflow-hidden">
+              <h3 id="track-title" class="text-xl font-bold truncate">Neon Horizon (Synthwave)</h3>
+              <p id="track-artist" class="text-sm opacity-70 truncate">Nexus Procedural Audio Engine • 110 BPM</p>
+            </div>
+            <div class="text-xs font-mono opacity-75 flex-shrink-0">
+              <span id="track-current-time">0:00</span> / <span id="track-duration">2:30</span>
+            </div>
+          </div>
+
+          <!-- Progress Scrubber -->
+          <div class="space-y-1">
+            <input type="range" id="music-progress" min="0" max="100" value="0" oninput="seekMusic(this.value)" class="w-full cursor-pointer">
+          </div>
+
+          <!-- Playback Controls & Volume -->
+          <div class="flex flex-wrap items-center justify-between gap-4 pt-2">
+            <div class="flex items-center gap-3">
+              <button onclick="prevTrack()" class="p-3 rounded-xl glass-panel hover:bg-slate-500/20 transition" title="Previous Track">
+                <i data-lucide="skip-back" class="w-5 h-5"></i>
+              </button>
+              <button onclick="togglePlayMusic()" id="play-pause-btn" class="p-4 rounded-2xl accent-bg text-slate-950 font-bold hover:opacity-90 transition accent-shadow">
+                <i data-lucide="play" id="play-pause-icon" class="w-6 h-6"></i>
+              </button>
+              <button onclick="nextTrack()" class="p-3 rounded-xl glass-panel hover:bg-slate-500/20 transition" title="Next Track">
+                <i data-lucide="skip-forward" class="w-5 h-5"></i>
+              </button>
+            </div>
+
+            <!-- Volume Slider -->
+            <div class="flex items-center gap-3 glass-panel px-4 py-2.5 rounded-xl">
+              <i data-lucide="volume-2" class="w-4 h-4 accent-text"></i>
+              <input type="range" id="music-volume" min="0" max="100" value="75" oninput="setMusicVolume(this.value)" class="w-24 sm:w-32">
+              <span id="volume-label" class="text-xs font-mono w-8">75%</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Playlist & Custom Audio URL -->
+        <div class="glass-panel rounded-2xl p-5 flex flex-col justify-between space-y-5">
+          <div>
+            <h3 class="font-bold text-base mb-3 flex items-center justify-between">
+              <span class="flex items-center gap-2"><i data-lucide="list-music" class="w-4 h-4 accent-text"></i> Playlist Queue</span>
+              <span id="playlist-count" class="text-xs font-mono opacity-60">4</span>
+            </h3>
+            <div id="playlist-container" class="space-y-2 max-h-64 overflow-y-auto pr-1">
+              <!-- Populated by JS -->
+            </div>
+          </div>
+
+          <!-- Add Custom Audio URL -->
+          <div class="pt-4 border-t border-slate-700/40 space-y-2.5">
+            <label class="text-xs font-mono uppercase opacity-70 block">Load Direct MP3/OGG URL</label>
+            <input type="text" id="custom-audio-title" placeholder="Song Title (e.g. Love Nwantiti)" class="w-full px-3 py-2 rounded-lg bg-slate-900/70 border border-slate-700 text-xs outline-none focus:border-cyan-400">
+            <div class="flex gap-2">
+              <input type="url" id="custom-audio-url" placeholder="https://.../song.mp3" class="flex-1 px-3 py-2 rounded-lg bg-slate-900/70 border border-slate-700 text-xs outline-none focus:border-cyan-400">
+              <button onclick="addCustomTrack()" class="px-3 py-2 rounded-lg accent-bg text-slate-950 font-semibold text-xs hover:opacity-90 transition">
+                Add
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ========================================================= -->
+    <!-- 3. VIDEO PAGE: HOLO VIDEO THEATRE                         -->
+    <!-- ========================================================= -->
+    <section id="page-video" class="page-section space-y-6">
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div>
+          <h2 class="text-2xl sm:text-3xl font-extrabold tracking-tight">Holo Video Theatre</h2>
+          <p class="text-sm opacity-70 mt-1">Stream YouTube links, direct MP4 URLs, or upload local video files from your device.</p>
+        </div>
+
+        <div class="flex items-center gap-2.5">
+          <label class="cursor-pointer px-4 py-2 rounded-xl accent-bg text-slate-950 font-bold text-xs flex items-center gap-2 hover:opacity-90 transition accent-shadow">
+            <i data-lucide="folder-up" class="w-4 h-4"></i>
+            <span>Local Video</span>
+            <input type="file" accept="video/*" onchange="handleLocalVideoUpload(event)" class="hidden">
+          </label>
+          <button onclick="toggleTheaterMode()" id="theater-btn" class="px-4 py-2 rounded-xl glass-panel hover:border-slate-400 text-xs font-semibold flex items-center gap-2 transition">
+            <i data-lucide="maximize-2" class="w-4 h-4 accent-text"></i>
+            <span id="theater-btn-text">Theater Mode</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Custom Video URL Loader -->
+      <div class="glass-panel p-4 rounded-2xl flex flex-col sm:flex-row gap-3">
+        <div class="flex-1 flex items-center gap-2 bg-slate-900/70 border border-slate-700 rounded-xl px-3 py-2">
+          <i data-lucide="link" class="w-4 h-4 opacity-50"></i>
+          <input type="text" id="custom-video-url" placeholder="Paste YouTube URL (e.g., https://youtu.be/HnaJyrdL0ic) or direct .mp4 URL" class="bg-transparent w-full text-sm outline-none">
+        </div>
+        <button onclick="loadCustomVideo()" class="px-5 py-2.5 rounded-xl accent-bg text-slate-950 font-semibold text-sm hover:opacity-90 transition whitespace-nowrap">
+          Stream Video
+        </button>
+      </div>
+
+      <!-- Main Video Grid -->
+      <div id="video-layout-grid" class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        <div id="video-player-col" class="lg:col-span-2 space-y-4">
+          <div class="relative rounded-2xl overflow-hidden bg-black border border-slate-800 aspect-video shadow-2xl">
+            <canvas id="video-demo-canvas" class="w-full h-full block"></canvas>
+            <iframe id="video-iframe" class="w-full h-full hidden" frameborder="0" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowfullscreen></iframe>
+            <video id="video-native" class="w-full h-full hidden" controls></video>
+
+            <div id="demo-video-controls" class="absolute bottom-0 inset-x-0 bg-gradient-to-t from-black/90 via-black/50 to-transparent p-4 flex items-center justify-between">
+              <div class="flex items-center gap-3">
+                <button onclick="toggleDemoVideoPlay()" class="p-2 rounded-lg accent-bg text-slate-950 hover:opacity-90 transition">
+                  <i data-lucide="pause" id="demo-video-play-icon" class="w-4 h-4"></i>
+                </button>
+                <div>
+                  <p id="current-video-title" class="text-sm font-bold text-white">Quantum Nebula Simulation (4K Procedural)</p>
+                  <p id="current-video-meta" class="text-xs text-slate-300">Nexus Visuals • Real-Time Shader</p>
+                </div>
+              </div>
+              <span class="px-2.5 py-1 rounded bg-red-600 text-white text-[10px] font-bold tracking-wider uppercase">LIVE</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Video Playlist Sidebar -->
+        <div id="video-playlist-col" class="glass-panel rounded-2xl p-4 space-y-3">
+          <h3 class="font-bold text-sm uppercase tracking-wider opacity-70 px-1">Featured & Cloud Videos</h3>
+          <div id="video-list" class="space-y-2.5 max-h-[360px] overflow-y-auto pr-1">
+            <!-- Populated by JS -->
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ========================================================= -->
+    <!-- 4. CYBER TOOLS / UTILITIES PAGE (NEW)                     -->
+    <!-- ========================================================= -->
+    <section id="page-tools" class="page-section space-y-6">
+      <div>
+        <h2 class="text-2xl sm:text-3xl font-extrabold tracking-tight">Cyber Tools & Utilities</h2>
+        <p class="text-sm opacity-70 mt-1">Everyday productivity mini-apps built directly into NexusOS.</p>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        <!-- Tool 1: Pomodoro Focus Timer -->
+        <div class="glass-panel rounded-2xl p-6 flex flex-col items-center justify-between text-center space-y-5">
+          <div class="w-full flex items-center justify-between">
+            <h3 class="font-bold text-base flex items-center gap-2">
+              <i data-lucide="timer" class="w-5 h-5 accent-text"></i>
+              Pomodoro Focus
+            </h3>
+            <span id="pomo-mode-badge" class="text-[11px] font-mono px-2.5 py-0.5 rounded-full bg-slate-500/15 accent-text">FOCUS 25M</span>
+          </div>
+
+          <div class="w-44 h-44 rounded-full border-4 accent-border flex flex-col items-center justify-center accent-shadow bg-slate-950/40">
+            <span id="pomo-display" class="text-4xl font-extrabold font-mono tracking-wider">25:00</span>
+            <span id="pomo-subtext" class="text-[11px] font-mono opacity-60 mt-1">READY</span>
+          </div>
+
+          <div class="flex items-center gap-2 w-full justify-center">
+            <button onclick="setPomodoroMode(25, 'FOCUS 25M')" class="px-3 py-1.5 rounded-lg text-xs font-mono glass-panel hover:border-cyan-400">25m Focus</button>
+            <button onclick="setPomodoroMode(5, 'SHORT BREAK')" class="px-3 py-1.5 rounded-lg text-xs font-mono glass-panel hover:border-cyan-400">5m Break</button>
+            <button onclick="setPomodoroMode(15, 'LONG BREAK')" class="px-3 py-1.5 rounded-lg text-xs font-mono glass-panel hover:border-cyan-400">15m Rest</button>
+          </div>
+
+          <div class="flex items-center gap-3 w-full">
+            <button onclick="togglePomodoro()" id="pomo-start-btn" class="flex-1 py-2.5 rounded-xl accent-bg text-slate-950 font-bold text-sm hover:opacity-90 transition">
+              Start Timer
+            </button>
+            <button onclick="resetPomodoro()" class="px-4 py-2.5 rounded-xl glass-panel hover:bg-slate-500/20 text-sm font-semibold">
+              Reset
+            </button>
+          </div>
+        </div>
+
+        <!-- Tool 2: Quick Task / Todo Manager -->
+        <div class="glass-panel rounded-2xl p-6 flex flex-col justify-between space-y-4">
+          <div class="flex items-center justify-between">
+            <h3 class="font-bold text-base flex items-center gap-2">
+              <i data-lucide="check-square" class="w-5 h-5 accent-text"></i>
+              Mission Tasks
+            </h3>
+            <span id="task-counter" class="text-xs font-mono opacity-65">0/0 Done</span>
+          </div>
+
+          <form onsubmit="addTodoTask(event)" class="flex gap-2">
+            <input type="text" id="todo-input" placeholder="Add new mission objective..." class="flex-1 px-3 py-2 rounded-xl bg-slate-900/70 border border-slate-700 text-xs outline-none focus:border-cyan-400">
+            <button type="submit" class="px-3.5 py-2 rounded-xl accent-bg text-slate-950 font-bold text-xs hover:opacity-90 transition">
+              Add
+            </button>
+          </form>
+
+          <div id="todo-list" class="space-y-2 max-h-60 overflow-y-auto pr-1 flex-1">
+            <!-- Populated by JS -->
+          </div>
+        </div>
+
+        <!-- Tool 3: Neon Calculator -->
+        <div class="glass-panel rounded-2xl p-6 flex flex-col justify-between space-y-4">
+          <div class="flex items-center justify-between">
+            <h3 class="font-bold text-base flex items-center gap-2">
+              <i data-lucide="calculator" class="w-5 h-5 accent-text"></i>
+              Neon Calc
+            </h3>
+            <span class="text-[11px] font-mono opacity-50">STD-64</span>
+          </div>
+
+          <div class="bg-slate-950/90 border border-slate-800 rounded-xl p-3 text-right">
+            <p id="calc-history" class="text-xs font-mono opacity-50 h-4 truncate"></p>
+            <p id="calc-display" class="text-2xl font-extrabold font-mono accent-text truncate mt-1">0</p>
+          </div>
+
+          <div class="grid grid-cols-4 gap-2 font-mono text-sm font-bold">
+            <button onclick="calcClear()" class="p-2.5 rounded-xl bg-rose-500/20 text-rose-400 hover:bg-rose-500/30">C</button>
+            <button onclick="calcBackspace()" class="p-2.5 rounded-xl glass-panel hover:bg-slate-500/20">⌫</button>
+            <button onclick="calcInput('%')" class="p-2.5 rounded-xl glass-panel hover:bg-slate-500/20">%</button>
+            <button onclick="calcInput('/')" class="p-2.5 rounded-xl accent-bg/20 accent-text hover:bg-cyan-500/30">÷</button>
+
+            <button onclick="calcInput('7')" class="p-2.5 rounded-xl glass-panel hover:bg-slate-500/20">7</button>
+            <button onclick="calcInput('8')" class="p-2.5 rounded-xl glass-panel hover:bg-slate-500/20">8</button>
+            <button onclick="calcInput('9')" class="p-2.5 rounded-xl glass-panel hover:bg-slate-500/20">9</button>
+            <button onclick="calcInput('*')" class="p-2.5 rounded-xl accent-bg/20 accent-text hover:bg-cyan-500/30">×</button>
+
+            <button onclick="calcInput('4')" class="p-2.5 rounded-xl glass-panel hover:bg-slate-500/20">4</button>
+            <button onclick="calcInput('5')" class="p-2.5 rounded-xl glass-panel hover:bg-slate-500/20">5</button>
+            <button onclick="calcInput('6')" class="p-2.5 rounded-xl glass-panel hover:bg-slate-500/20">6</button>
+            <button onclick="calcInput('-')" class="p-2.5 rounded-xl accent-bg/20 accent-text hover:bg-cyan-500/30">−</button>
+
+            <button onclick="calcInput('1')" class="p-2.5 rounded-xl glass-panel hover:bg-slate-500/20">1</button>
+            <button onclick="calcInput('2')" class="p-2.5 rounded-xl glass-panel hover:bg-slate-500/20">2</button>
+            <button onclick="calcInput('3')" class="p-2.5 rounded-xl glass-panel hover:bg-slate-500/20">3</button>
+            <button onclick="calcInput('+')" class="p-2.5 rounded-xl accent-bg/20 accent-text hover:bg-cyan-500/30">+</button>
+
+            <button onclick="calcInput('0')" class="col-span-2 p-2.5 rounded-xl glass-panel hover:bg-slate-500/20">0</button>
+            <button onclick="calcInput('.')" class="p-2.5 rounded-xl glass-panel hover:bg-slate-500/20">.</button>
+            <button onclick="calcEvaluate()" class="p-2.5 rounded-xl accent-bg text-slate-950 hover:opacity-90">=</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ========================================================= -->
+    <!-- 5. PROFILE PAGE: EXPLORER PROFILE                         -->
+    <!-- ========================================================= -->
+    <section id="page-profile" class="page-section space-y-6">
+      <div>
+        <h2 class="text-2xl sm:text-3xl font-extrabold tracking-tight">Explorer Profile</h2>
+        <p class="text-sm opacity-70 mt-1">Customize your digital avatar, display name, handle, status badge, and bio.</p>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        <!-- Profile Preview Card -->
+        <div class="glass-panel rounded-2xl p-6 flex flex-col items-center text-center space-y-4">
+          <div id="profile-avatar-display" class="w-24 h-24 rounded-full accent-bg/20 border-2 accent-border flex items-center justify-center text-5xl accent-shadow overflow-hidden">
+            🚀
+          </div>
+          <div>
+            <h3 id="profile-name-display" class="text-xl font-extrabold">CyberExplorer</h3>
+            <p id="profile-handle-display" class="text-xs font-mono opacity-65 mt-0.5">@explorer</p>
+            <span id="profile-status-display" class="inline-block mt-2 px-3 py-1 rounded-full text-[11px] font-mono accent-bg/20 accent-text border accent-border">
+              ONLINE // READY
+            </span>
+          </div>
+          <p id="profile-bio-display" class="text-sm opacity-75 leading-relaxed">
+            Exploring NexusOS, listening to synthwave, and messaging the digital frontier.
+          </p>
+
+          <div class="grid grid-cols-2 gap-3 w-full pt-4 border-t border-slate-700/40">
+            <div class="p-2.5 rounded-xl bg-slate-500/10">
+              <p id="stat-tasks-done" class="text-lg font-extrabold accent-text">0</p>
+              <p class="text-[10px] uppercase opacity-60 font-mono">Tasks Done</p>
+            </div>
+            <div class="p-2.5 rounded-xl bg-slate-500/10">
+              <p id="stat-messages-sent" class="text-lg font-extrabold accent-text">0</p>
+              <p class="text-[10px] uppercase opacity-60 font-mono">Transmissions</p>
+            </div>
+          </div>
+        </div>
+
+        <!-- Edit Identity Form -->
+        <div class="lg:col-span-2 glass-panel rounded-2xl p-6 space-y-4">
+          <h3 class="font-bold text-lg flex items-center gap-2">
+            <i data-lucide="user-cog" class="w-5 h-5 accent-text"></i>
+            Edit Identity
+          </h3>
+
+          <div>
+            <label class="text-xs font-mono uppercase opacity-70 block mb-2">Preset Futuristic Avatar</label>
+            <div id="avatar-selector" class="flex flex-wrap gap-2.5"></div>
+          </div>
+
+          <div>
+            <label class="text-xs font-mono uppercase opacity-70 block mb-1.5">Or Custom Avatar Image URL (Optional)</label>
+            <input type="url" id="input-avatar-url" placeholder="https://example.com/avatar.png" class="w-full px-3.5 py-2 rounded-xl bg-slate-900/70 border border-slate-700 text-xs outline-none focus:border-cyan-400">
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+            <div>
+              <label class="text-xs font-mono uppercase opacity-70 block mb-1.5">Display Name</label>
+              <input type="text" id="input-username" maxlength="24" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-900/70 border border-slate-700 text-sm outline-none focus:border-cyan-400">
+            </div>
+            <div>
+              <label class="text-xs font-mono uppercase opacity-70 block mb-1.5">Handle</label>
+              <input type="text" id="input-handle" maxlength="24" placeholder="@username" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-900/70 border border-slate-700 text-sm outline-none focus:border-cyan-400">
+            </div>
+            <div>
+              <label class="text-xs font-mono uppercase opacity-70 block mb-1.5">Status Badge</label>
+              <input type="text" id="input-status" maxlength="26" placeholder="ONLINE // CHILLING" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-900/70 border border-slate-700 text-sm outline-none focus:border-cyan-400">
+            </div>
+          </div>
+
+          <div>
+            <label class="text-xs font-mono uppercase opacity-70 block mb-1.5">Bio</label>
+            <textarea id="input-bio" rows="3" maxlength="160" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-900/70 border border-slate-700 text-sm outline-none focus:border-cyan-400"></textarea>
+          </div>
+
+          <div class="flex justify-end">
+            <button onclick="saveProfile()" class="px-6 py-2.5 rounded-xl accent-bg text-slate-950 font-bold text-sm hover:opacity-90 transition accent-shadow">
+              Save Profile
+            </button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ========================================================= -->
+    <!-- 6. SETTINGS PAGE: SYSTEM SETTINGS                         -->
+    <!-- ========================================================= -->
+    <section id="page-settings" class="page-section space-y-6">
+      <div>
+        <h2 class="text-2xl sm:text-3xl font-extrabold tracking-tight">System Settings</h2>
+        <p class="text-sm opacity-70 mt-1">Customize dark/light mode, neon accent colors, UI sounds, and glassmorphism blur.</p>
+      </div>
+
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+        <div class="glass-panel rounded-2xl p-6 space-y-5">
+          <h3 class="font-bold text-lg flex items-center gap-2">
+            <i data-lucide="palette" class="w-5 h-5 accent-text"></i>
+            Theme & Neon Accents
+          </h3>
+
+          <div class="flex items-center justify-between py-2 border-b border-slate-700/30">
+            <div>
+              <p class="text-sm font-semibold">Interface Mode</p>
+              <p class="text-xs opacity-60">Switch between Deep Space Dark & Daylight Mode</p>
+            </div>
+            <button onclick="toggleThemeMode()" id="theme-mode-btn" class="px-4 py-2 rounded-xl glass-panel border accent-border text-xs font-bold accent-text">
+              Dark Mode
+            </button>
+          </div>
+
+          <div class="space-y-2.5">
+            <p class="text-sm font-semibold">Neon Accent Palette</p>
+            <div class="flex flex-wrap gap-3">
+              <button onclick="setAccentColor('#06b6d4', 'rgba(6, 182, 212, 0.35)')" class="w-9 h-9 rounded-full bg-cyan-500 ring-2 ring-offset-2 ring-offset-slate-900 ring-cyan-400 transition transform hover:scale-110" title="Cyber Cyan"></button>
+              <button onclick="setAccentColor('#a855f7', 'rgba(168, 85, 247, 0.35)')" class="w-9 h-9 rounded-full bg-purple-500 transition transform hover:scale-110" title="Synth Purple"></button>
+              <button onclick="setAccentColor('#10b981', 'rgba(16, 185, 129, 0.35)')" class="w-9 h-9 rounded-full bg-emerald-500 transition transform hover:scale-110" title="Matrix Emerald"></button>
+              <button onclick="setAccentColor('#f59e0b', 'rgba(245, 158, 11, 0.35)')" class="w-9 h-9 rounded-full bg-amber-500 transition transform hover:scale-110" title="Solar Amber"></button>
+              <button onclick="setAccentColor('#f43f5e', 'rgba(244, 63, 94, 0.35)')" class="w-9 h-9 rounded-full bg-rose-500 transition transform hover:scale-110" title="Crimson Rose"></button>
+            </div>
+          </div>
+        </div>
+
+        <div class="glass-panel rounded-2xl p-6 space-y-5">
+          <h3 class="font-bold text-lg flex items-center gap-2">
+            <i data-lucide="sliders" class="w-5 h-5 accent-text"></i>
+            Audio & Glassmorphism
+          </h3>
+
+          <div class="flex items-center justify-between py-2 border-b border-slate-700/30">
+            <div>
+              <p class="text-sm font-semibold">UI Interaction Sounds</p>
+              <p class="text-xs opacity-60">Synthesized feedback tones on clicks</p>
+            </div>
+            <label class="relative inline-flex items-center cursor-pointer">
+              <input type="checkbox" id="setting-sfx" checked onchange="toggleSfx(this.checked)" class="sr-only peer">
+              <div class="w-11 h-6 bg-slate-700 rounded-full peer peer-checked:after:translate-x-full after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-cyan-500"></div>
+            </label>
+          </div>
+
+          <div class="space-y-2">
+            <div class="flex justify-between text-sm">
+              <span class="font-semibold">Glassmorphism Blur Intensity</span>
+              <span id="blur-intensity-label" class="font-mono accent-text">16px</span>
+            </div>
+            <input type="range" id="setting-blur" min="0" max="32" step="4" value="16" oninput="updateGlassBlur(this.value)" class="w-full">
+          </div>
+
+          <div class="pt-3 border-t border-slate-700/30 flex items-center justify-between">
+            <div>
+              <p class="text-sm font-semibold text-rose-400">Reset Local Cache</p>
+              <p class="text-xs opacity-60">Clear local profile, notes & tasks (cloud stays safe)</p>
+            </div>
+            <button onclick="resetLocalData()" class="px-4 py-2 rounded-xl border border-rose-500/40 text-rose-400 hover:bg-rose-500/15 text-xs font-bold transition">
+              Reset Local
+            </button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ========================================================= -->
+    <!-- 7. CONTACT PAGE: REAL-TIME FIREBASE MESSAGE OWNER         -->
+    <!-- ========================================================= -->
+    <section id="page-contact" class="page-section space-y-6">
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div>
+          <h2 class="text-2xl sm:text-3xl font-extrabold tracking-tight">Message Owner</h2>
+          <p class="text-sm opacity-70 mt-1">Send a real-time message directly to the Owner's Admin Studio and view live replies below.</p>
+        </div>
+        <div class="glass-panel px-3.5 py-2 rounded-xl text-xs font-mono flex items-center gap-2 self-start sm:self-auto">
+          <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+          <span>DIRECT CLOUD LINK ACTIVE</span>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        <!-- Real-Time Contact Form -->
+        <form onsubmit="submitContactForm(event)" class="lg:col-span-2 glass-panel rounded-2xl p-6 space-y-4">
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <label class="text-xs font-mono uppercase opacity-70 block mb-1.5">Your Name *</label>
+              <input type="text" id="contact-name" required placeholder="আপনার নাম / Your Name" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-900/70 border border-slate-700 text-sm outline-none focus:border-cyan-400">
+            </div>
+            <div>
+              <label class="text-xs font-mono uppercase opacity-70 block mb-1.5">Email or Social Handle *</label>
+              <input type="text" id="contact-email" required placeholder="email@example.com or @handle" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-900/70 border border-slate-700 text-sm outline-none focus:border-cyan-400">
+            </div>
+          </div>
+
+          <div>
+            <label class="text-xs font-mono uppercase opacity-70 block mb-1.5">Subject / Category</label>
+            <select id="contact-subject" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-900/70 border border-slate-700 text-sm outline-none focus:border-cyan-400">
+              <option value="General Inquiry">💬 General Inquiry / সাধারণ বার্তা</option>
+              <option value="Collaboration">🚀 Project Collaboration</option>
+              <option value="Song / Video Request">🎵 Song or Video Request</option>
+              <option value="Feedback / Bug">💡 Feedback or Bug Report</option>
+            </select>
+          </div>
+
+          <div>
+            <label class="text-xs font-mono uppercase opacity-70 block mb-1.5">Message *</label>
+            <textarea id="contact-message" required rows="4" placeholder="আপনার মেসেজ এখানে লিখুন... / Write your message to the Owner..." class="w-full px-3.5 py-2.5 rounded-xl bg-slate-900/70 border border-slate-700 text-sm outline-none focus:border-cyan-400"></textarea>
+          </div>
+
+          <button type="submit" id="contact-submit-btn" class="px-6 py-3 rounded-xl accent-bg text-slate-950 font-bold text-sm flex items-center gap-2 hover:opacity-90 transition accent-shadow">
+            <i data-lucide="send" class="w-4 h-4"></i>
+            <span id="contact-submit-text">Send Message to Owner</span>
+          </button>
+        </form>
+
+        <!-- My Sent Messages & Live Owner Replies -->
+        <div class="glass-panel rounded-2xl p-5 flex flex-col justify-between space-y-4">
+          <div class="flex items-center justify-between border-b border-slate-700/40 pb-3">
+            <h3 class="font-bold text-sm flex items-center gap-2">
+              <i data-lucide="inbox" class="w-4 h-4 accent-text"></i>
+              Your Messages & Replies
+            </h3>
+            <span id="msg-log-count" class="text-xs font-mono px-2 py-0.5 rounded bg-slate-500/20 accent-text">0</span>
+          </div>
+
+          <div id="message-history-list" class="space-y-3 max-h-[380px] overflow-y-auto pr-1 text-xs flex-1">
+            <p class="opacity-50 italic">No messages sent yet. Send a message to see live replies from the Owner here!</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- ======================================================================= -->
+  <!-- FIREBASE REAL-TIME SYNC & APPLICATION LOGIC                             -->
+  <!-- ======================================================================= -->
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+    import { getAuth, signInAnonymously, signInWithCustomToken, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+    import { getFirestore, collection, doc, addDoc, onSnapshot, serverTimestamp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+    // =========================================================================
+    // CLOUD CONFIGURATION (Paste your Firebase config here for cross-device sync)
+    // =========================================================================
+    const CUSTOM_APP_ID = 'nexus-os-prod';
+    const CUSTOM_FIREBASE_CONFIG = null; // e.g. { apiKey: "...", authDomain: "...", projectId: "...", ... }
+
+    // Initialize Firebase using environment variables or custom config above
+    const appId = typeof __app_id !== 'undefined' ? __app_id : CUSTOM_APP_ID;
+    const firebaseConfig = typeof __firebase_config !== 'undefined' ? JSON.parse(__firebase_config) : CUSTOM_FIREBASE_CONFIG;
+
+    let db = null;
+    let auth = null;
+    let currentUser = null;
+    let useFirebase = false;
+    let usePythonServer = false;
+    let pythonPollTimer = null;
+    const lastPythonHashes = { msg: '', ann: '', media: '', status: '' };
+
+    // Shared localStorage bridge key (matches Admin Studio for instant same-browser sync)
+    const LOCAL_BRIDGE_KEY = 'nexus_shared_cloud_db';
+
+    function getLocalBridge() {
+      const fallback = {
+        nexus_messages: [],
+        nexus_announcements: [],
+        nexus_media: [],
+        nexus_system_status: {
+          mode: 'Online',
+          banner: 'All NexusOS systems operational.',
+          updatedAtMs: Date.now()
+        }
+      };
+      try {
+        const raw = localStorage.getItem(LOCAL_BRIDGE_KEY);
+        return raw ? { ...fallback, ...JSON.parse(raw) } : fallback;
+      } catch (e) {
+        return fallback;
+      }
+    }
+
+    function saveLocalBridge(data) {
+      localStorage.setItem(LOCAL_BRIDGE_KEY, JSON.stringify(data));
+      syncFromLocalBridge();
+    }
+
+    function applyPortalStore(store, force = false) {
+      // 1. Announcements
+      const annList = store.nexus_announcements || [];
+      const annJson = JSON.stringify(annList);
+      if (force || annJson !== lastPythonHashes.ann) {
+        lastPythonHashes.ann = annJson;
+        if (typeof window.renderAnnouncements === 'function') {
+          window.renderAnnouncements(annList);
+        }
+      }
+
+      // 2. Cloud Media (split nexus_media into tracks & videos)
+      const media = store.nexus_media || [];
+      const mediaJson = JSON.stringify(media);
+      if (force || mediaJson !== lastPythonHashes.media) {
+        lastPythonHashes.media = mediaJson;
+        const tracks = media
+          .filter(m => m.mediaType === 'audio' && m.url)
+          .map(m => ({
+            id: m.id,
+            title: m.title || 'Cloud Track',
+            artist: m.subtitle || m.artist || 'Nexus Admin',
+            url: m.url,
+            type: 'url',
+            isCloud: true
+          }));
+        const videos = media
+          .filter(m => m.mediaType === 'video' && m.url)
+          .map(m => ({
+            id: m.id,
+            title: m.title || 'Featured Video',
+            meta: m.subtitle || m.meta || 'Admin Studio Broadcast',
+            url: m.url,
+            isCloud: true
+          }));
+
+        if (typeof window.mergeCloudTracks === 'function') window.mergeCloudTracks(tracks);
+        if (typeof window.mergeCloudVideos === 'function') window.mergeCloudVideos(videos);
+      }
+
+      // 3. Messages belonging to this visitor
+      const mine = (store.nexus_messages || [])
+        .filter(m => m.visitorId === visitorId || mySentMessageIds.includes(m.id))
+        .sort((a, b) => (b.createdAtMs || 0) - (a.createdAtMs || 0));
+      const msgJson = JSON.stringify(mine);
+      if (force || msgJson !== lastPythonHashes.msg) {
+        lastPythonHashes.msg = msgJson;
+        if (typeof window.renderMyMessages === 'function') {
+          window.renderMyMessages(mine);
+        }
+      }
+
+      // 4. System Status
+      const statusObj = store.nexus_system_status || { mode: 'Online', banner: '' };
+      const statusJson = JSON.stringify(statusObj);
+      if (force || statusJson !== lastPythonHashes.status) {
+        lastPythonHashes.status = statusJson;
+        if (typeof window.renderSystemStatus === 'function') {
+          window.renderSystemStatus(statusObj);
+        }
+      }
+    }
+
+    function syncFromLocalBridge() {
+      applyPortalStore(getLocalBridge(), true);
+    }
+
+    async function syncFromPythonServer(force = false) {
+      try {
+        const res = await fetch('/api/sync', { cache: 'no-store' });
+        if (!res.ok) return false;
+        const store = await res.json();
+        applyPortalStore(store, force);
+        return true;
+      } catch (e) {
+        return false;
+      }
+    }
+
+    window.syncLocalBridgeIfNeeded = function () {
+      if (usePythonServer) {
+        syncFromPythonServer(true);
+      } else if (!useFirebase) {
+        syncFromLocalBridge();
+      }
+    };
+
+    // Listen to storage events across browser tabs (Admin Studio <-> Main Portal)
+    window.addEventListener('storage', (e) => {
+      if (e.key === LOCAL_BRIDGE_KEY && !useFirebase && !usePythonServer) {
+        syncFromLocalBridge();
+      }
+    });
+
+    // Generate or retrieve persistent visitor device/session ID so user sees their own sent messages & replies
+    let visitorId = localStorage.getItem('nexus_visitor_id');
+    if (!visitorId) {
+      visitorId = 'visitor_' + crypto.randomUUID();
+      localStorage.setItem('nexus_visitor_id', visitorId);
+    }
+
+    // Track message IDs sent from this browser
+    let mySentMessageIds = JSON.parse(localStorage.getItem('nexus_sent_msg_ids') || '[]');
+
+    async function initCloudConnection() {
+      if (!firebaseConfig) {
+        if (window.location.protocol.startsWith('http')) {
+          const ok = await syncFromPythonServer(true);
+          if (ok) {
+            usePythonServer = true;
+            useFirebase = false;
+            updateCloudStatus(true, 'SERVER SYNC');
+            pythonPollTimer = setInterval(() => syncFromPythonServer(false), 2500);
+            return;
+          }
+        }
+
+        useFirebase = false;
+        updateCloudStatus(false, 'LOCAL BRIDGE');
+        syncFromLocalBridge();
+        return;
+      }
+
+      try {
+        const app = initializeApp(firebaseConfig);
+        db = getFirestore(app);
+        auth = getAuth(app);
+
+        // Rule 3: Auth before queries
+        if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+          await signInWithCustomToken(auth, __initial_auth_token);
+        } else {
+          await signInAnonymously(auth);
+        }
+
+        onAuthStateChanged(auth, (user) => {
+          currentUser = user;
+          if (user) {
+            useFirebase = true;
+            updateCloudStatus(true, 'CLOUD ONLINE');
+            subscribeToAnnouncements();
+            subscribeToCloudTracks();
+            subscribeToCloudVideos();
+            subscribeToMyMessages();
+            subscribeToSystemStatus();
+          }
+        });
+      } catch (err) {
+        console.error('Cloud init error:', err);
+        useFirebase = false;
+        updateCloudStatus(false, 'LOCAL BRIDGE');
+        syncFromLocalBridge();
+      }
+    }
+
+    function updateCloudStatus(online, label) {
+      const dot = document.getElementById('cloud-status-dot');
+      const text = document.getElementById('cloud-status-text');
+      if (dot) dot.className = `w-2 h-2 rounded-full ${online ? 'bg-emerald-400 animate-pulse' : 'bg-rose-400'}`;
+      if (text) text.textContent = label;
+    }
+
+    // Rule 1 & Rule 2: Public shared collections under /artifacts/{appId}/public/data/{collectionName}
+    // No complex orderBy/where queries — sort/filter in memory
+
+    // 1. Live Announcements from Admin Studio ('nexus_announcements')
+    function subscribeToAnnouncements() {
+      if (!db || !currentUser) return;
+      const colRef = collection(db, 'artifacts', appId, 'public', 'data', 'nexus_announcements');
+      onSnapshot(colRef, (snapshot) => {
+        const items = [];
+        snapshot.forEach(docSnap => {
+          items.push({ id: docSnap.id, ...docSnap.data() });
+        });
+        items.sort((a, b) => (b.createdAtMs || 0) - (a.createdAtMs || 0));
+        window.renderAnnouncements(items);
+      }, (err) => console.error('Announcements listener error:', err));
+    }
+
+    // 2. Cloud Music Tracks added from Admin Studio ('nexus_tracks')
+    function subscribeToCloudTracks() {
+      if (!db || !currentUser) return;
+      const colRef = collection(db, 'artifacts', appId, 'public', 'data', 'nexus_tracks');
+      onSnapshot(colRef, (snapshot) => {
+        const cloudTracks = [];
+        snapshot.forEach(docSnap => {
+          const d = docSnap.data();
+          if (d.url) {
+            cloudTracks.push({
+              id: docSnap.id,
+              title: d.title || 'Cloud Track',
+              artist: d.artist || 'Nexus Admin',
+              url: d.url,
+              type: 'url',
+              isCloud: true
+            });
+          }
+        });
+        window.mergeCloudTracks(cloudTracks);
+      }, (err) => console.error('Tracks listener error:', err));
+    }
+
+    // 3. Cloud Videos added from Admin Studio ('nexus_videos')
+    function subscribeToCloudVideos() {
+      if (!db || !currentUser) return;
+      const colRef = collection(db, 'artifacts', appId, 'public', 'data', 'nexus_videos');
+      onSnapshot(colRef, (snapshot) => {
+        const cloudVideos = [];
+        snapshot.forEach(docSnap => {
+          const d = docSnap.data();
+          if (d.url) {
+            cloudVideos.push({
+              id: docSnap.id,
+              title: d.title || 'Featured Video',
+              meta: d.meta || 'Admin Studio Broadcast',
+              url: d.url,
+              isCloud: true
+            });
+          }
+        });
+        window.mergeCloudVideos(cloudVideos);
+      }, (err) => console.error('Videos listener error:', err));
+    }
+
+    // 4. Real-time Messages & Admin Replies ('nexus_messages')
+    function subscribeToMyMessages() {
+      if (!db || !currentUser) return;
+      const colRef = collection(db, 'artifacts', appId, 'public', 'data', 'nexus_messages');
+      onSnapshot(colRef, (snapshot) => {
+        const mine = [];
+        snapshot.forEach(docSnap => {
+          const data = docSnap.data();
+          if (data.visitorId === visitorId || mySentMessageIds.includes(docSnap.id)) {
+            mine.push({ id: docSnap.id, ...data });
+          }
+        });
+        mine.sort((a, b) => (b.createdAtMs || 0) - (a.createdAtMs || 0));
+        window.renderMyMessages(mine);
+      }, (err) => console.error('Messages listener error:', err));
+    }
+
+    // 5. System Status & Maintenance Banner ('nexus_system_status/main')
+    function subscribeToSystemStatus() {
+      if (!db || !currentUser) return;
+      const statusRef = doc(db, 'artifacts', appId, 'public', 'data', 'nexus_system_status', 'main');
+      onSnapshot(statusRef, (snap) => {
+        if (snap.exists() && typeof window.renderSystemStatus === 'function') {
+          window.renderSystemStatus(snap.data());
+        }
+      }, (err) => console.error('System status listener error:', err));
+    }
+
+    // Expose send function to global scope for Contact Form
+    window.sendCloudMessage = async function ({ name, email, subject, message }) {
+      const nowMs = Date.now();
+      const payload = {
+        visitorId,
+        uid: currentUser?.uid || 'anon',
+        name,
+        email,
+        subject,
+        message,
+        status: 'Pending',
+        reply: '',
+        repliedAtMs: null,
+        createdAtMs: nowMs
+      };
+
+      if (useFirebase && db && currentUser) {
+        const colRef = collection(db, 'artifacts', appId, 'public', 'data', 'nexus_messages');
+        const docRef = await addDoc(colRef, { ...payload, createdAt: serverTimestamp() });
+        mySentMessageIds.push(docRef.id);
+        localStorage.setItem('nexus_sent_msg_ids', JSON.stringify(mySentMessageIds));
+        return true;
+      } else if (usePythonServer) {
+        const res = await fetch('/api/messages', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload)
+        });
+        const data = await res.json();
+        if (data?.item?.id) {
+          mySentMessageIds.push(data.item.id);
+          localStorage.setItem('nexus_sent_msg_ids', JSON.stringify(mySentMessageIds));
+        }
+        await syncFromPythonServer(true);
+        return true;
+      } else {
+        // Shared Local Bridge fallback (syncs directly with Admin Studio)
+        const localId = 'msg_' + nowMs;
+        const store = getLocalBridge();
+        store.nexus_messages.unshift({ id: localId, ...payload });
+        mySentMessageIds.push(localId);
+        localStorage.setItem('nexus_sent_msg_ids', JSON.stringify(mySentMessageIds));
+        saveLocalBridge(store);
+        return true;
+      }
+    };
+
+    initCloudConnection();
+  </script>
+
+  <script>
+    // =========================================================================
+    // LOCAL STATE & INITIALIZATION
+    // =========================================================================
+    const DEFAULT_STATE = {
+      profile: {
+        username: 'CyberExplorer',
+        handle: '@explorer',
+        status: 'ONLINE // READY',
+        bio: 'Exploring NexusOS, listening to synthwave, and messaging the digital frontier.',
+        avatar: '🚀',
+        avatarUrl: ''
+      },
+      settings: {
+        theme: 'dark',
+        accent: '#06b6d4',
+        accentGlow: 'rgba(6, 182, 212, 0.35)',
+        sfx: true,
+        glassBlur: 16
+      },
+      scratchpad: '',
+      todos: [
+        { id: 1, text: 'Explore Synth Music & upload a favorite MP3', done: false },
+        { id: 2, text: 'Send a greeting message to the Owner', done: false }
+      ],
+      messagesSentCount: 0
+    };
+
+    let appState = JSON.parse(localStorage.getItem('nexus_portal_v2')) || JSON.parse(JSON.stringify(DEFAULT_STATE));
+
+    function saveState() {
+      localStorage.setItem('nexus_portal_v2', JSON.stringify(appState));
+      updateProfileUI();
+    }
+
+    // =========================================================================
+    // SOUND EFFECTS (WEB AUDIO API)
+    // =========================================================================
+    let audioCtx = null;
+    function getAudioContext() {
+      if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      if (audioCtx.state === 'suspended') audioCtx.resume();
+      return audioCtx;
+    }
+
+    function playUiSfx(freq = 520, duration = 0.06, type = 'sine') {
+      if (!appState.settings.sfx) return;
+      try {
+        const ctx = getAudioContext();
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = type;
+        osc.frequency.setValueAtTime(freq, ctx.currentTime);
+        osc.frequency.exponentialRampToValueAtTime(freq * 1.35, ctx.currentTime + duration);
+        gain.gain.setValueAtTime(0.07, ctx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + duration);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start();
+        osc.stop(ctx.currentTime + duration);
+      } catch (e) {}
+    }
+
+    // =========================================================================
+    // TOAST NOTIFICATIONS
+    // =========================================================================
+    function showToast(message, icon = 'sparkles') {
+      const container = document.getElementById('toast-container');
+      const toast = document.createElement('div');
+      toast.className = 'glass-panel px-4 py-3 rounded-xl shadow-xl border accent-border flex items-center gap-2.5 text-xs font-semibold pointer-events-auto transform transition-all duration-300 translate-y-2 opacity-0';
+      toast.innerHTML = `<i data-lucide="${icon}" class="w-4 h-4 accent-text"></i><span>${message}</span>`;
+      container.appendChild(toast);
+      lucide.createIcons();
+
+      requestAnimationFrame(() => toast.classList.remove('translate-y-2', 'opacity-0'));
+      setTimeout(() => {
+        toast.classList.add('opacity-0', 'translate-y-2');
+        setTimeout(() => toast.remove(), 300);
+      }, 3000);
+    }
+
+    function escapeHtml(str) {
+      if (!str) return '';
+      return String(str).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    }
+
+    // =========================================================================
+    // NAVIGATION ROUTER
+    // =========================================================================
+    function navigateTo(pageId) {
+      playUiSfx(480, 0.05);
+      document.querySelectorAll('.page-section').forEach(sec => sec.classList.remove('active'));
+      const target = document.getElementById(`page-${pageId}`);
+      if (target) target.classList.add('active');
+
+      document.querySelectorAll('.nav-item').forEach(btn => {
+        btn.classList.toggle('active', btn.dataset.nav === pageId);
+      });
+
+      document.getElementById('sidebar').classList.add('-translate-x-full');
+
+      if (pageId === 'music') resizeVisualizerCanvas();
+      if (pageId === 'video') resizeVideoCanvas();
+    }
+
+    document.getElementById('mobile-menu-btn').addEventListener('click', () => {
+      document.getElementById('sidebar').classList.toggle('-translate-x-full');
+    });
+
+    // =========================================================================
+    // 1. COMMAND CENTER DASHBOARD (CLOCK, ANNOUNCEMENTS, SCRATCHPAD)
+    // =========================================================================
+    function updateClockAndGreeting() {
+      const now = new Date();
+      const timeStr = now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+      const dateStr = now.toLocaleDateString([], { weekday: 'long', year: 'numeric', month: 'short', day: 'numeric' });
+      document.getElementById('live-clock').textContent = timeStr;
+      document.getElementById('live-date').textContent = dateStr;
+
+      const hr = now.getHours();
+      let greet = 'Good Evening';
+      if (hr < 12) greet = 'Good Morning';
+      else if (hr < 18) greet = 'Good Afternoon';
+      document.getElementById('dashboard-greeting').textContent = `${greet}, ${appState.profile.username}`;
+    }
+
+    const FALLBACK_ANNOUNCEMENTS = [
+      {
+        title: 'Welcome to NexusOS Command Center',
+        body: 'Explore Synth Music with local MP3 uploads, watch videos in Holo Theatre, use Cyber Tools, or message the Owner directly!',
+        tag: 'SYSTEM',
+        createdAtMs: Date.now()
+      },
+      {
+        title: 'Direct Owner Messaging Live',
+        body: 'Need help or want to request a track? Head to Message Owner—replies from Admin Studio appear automatically.',
+        tag: 'FEATURE',
+        createdAtMs: Date.now() - 3600000
+      }
+    ];
+
+    window.renderAnnouncements = function (cloudItems) {
+      const list = document.getElementById('announcements-list');
+      const items = (cloudItems && cloudItems.length > 0) ? cloudItems : FALLBACK_ANNOUNCEMENTS;
+
+      list.innerHTML = items.map(item => {
+        const dateLabel = item.createdAtMs ? new Date(item.createdAtMs).toLocaleDateString([], { month: 'short', day: 'numeric' }) : 'NOW';
+        return `
+          <div class="p-4 rounded-xl bg-slate-900/50 border border-slate-700/50 space-y-1.5">
+            <div class="flex items-center justify-between gap-2">
+              <span class="px-2 py-0.5 rounded text-[10px] font-mono font-bold accent-bg/20 accent-text border accent-border">
+                ${escapeHtml(item.tag || 'UPDATE')}
+              </span>
+              <span class="text-[11px] font-mono opacity-50">${dateLabel}</span>
+            </div>
+            <h4 class="font-bold text-sm">${escapeHtml(item.title)}</h4>
+            <p class="text-xs opacity-75 leading-relaxed">${escapeHtml(item.body)}</p>
+          </div>
+        `;
+      }).join('');
+    };
+
+    // Scratchpad Widget
+    const scratchpadEl = document.getElementById('dashboard-scratchpad');
+    scratchpadEl.value = appState.scratchpad || '';
+    document.getElementById('scratchpad-chars').textContent = `${scratchpadEl.value.length} chars`;
+
+    scratchpadEl.addEventListener('input', () => {
+      appState.scratchpad = scratchpadEl.value;
+      document.getElementById('scratchpad-chars').textContent = `${scratchpadEl.value.length} chars`;
+      document.getElementById('scratchpad-status').textContent = 'Saving...';
+      saveState();
+      setTimeout(() => {
+        document.getElementById('scratchpad-status').textContent = 'Saved';
+      }, 400);
+    });
+
+    function clearScratchpad() {
+      scratchpadEl.value = '';
+      appState.scratchpad = '';
+      document.getElementById('scratchpad-chars').textContent = '0 chars';
+      saveState();
+      showToast('Scratchpad cleared', 'trash-2');
+    }
+
+    // =========================================================================
+    // 2. MUSIC PAGE: SYNTH + LOCAL MP3 UPLOAD + CLOUD TRACKS
+    // =========================================================================
+    const BASE_TRACKS = [
+      { title: 'Neon Horizon (Synthwave)', artist: 'Nexus Audio Engine', bpm: 110, baseFreq: 110, scale: [1, 1.2, 1.5, 1.8, 2], type: 'synth' },
+      { title: 'Deep Space Drift (Ambient)', artist: 'Orbital Synth', bpm: 75, baseFreq: 82.41, scale: [1, 1.25, 1.5, 1.875, 2], type: 'synth' },
+      { title: 'Cyberpunk Pulse (Bassline)', artist: 'Matrix Core', bpm: 128, baseFreq: 98.0, scale: [1, 1.18, 1.33, 1.5, 1.78], type: 'synth' },
+      { title: 'Solaris Dawn (Chill Arp)', artist: 'Helios Lab', bpm: 92, baseFreq: 130.81, scale: [1, 1.125, 1.25, 1.5, 1.66], type: 'synth' }
+    ];
+
+    let allTracks = [...BASE_TRACKS];
+
+    window.mergeCloudTracks = function (cloudTracks) {
+      const localAndBase = allTracks.filter(t => !t.isCloud);
+      allTracks = [...cloudTracks, ...localAndBase];
+      renderPlaylist();
+      if (allTracks.length > 0) {
+        document.getElementById('dash-featured-track').textContent = allTracks[0].title;
+      }
+    };
+
+    let musicState = {
+      currentIndex: 0,
+      isPlaying: false,
+      volume: 0.75,
+      intervalId: null,
+      step: 0,
+      elapsed: 0,
+      duration: 150,
+      audioEl: new Audio()
+    };
+
+    musicState.audioEl.addEventListener('timeupdate', () => {
+      if (musicState.audioEl.duration) {
+        musicState.elapsed = musicState.audioEl.currentTime;
+        musicState.duration = musicState.audioEl.duration;
+        updateMusicProgressUI();
+      }
+    });
+
+    musicState.audioEl.addEventListener('ended', () => nextTrack());
+
+    function renderPlaylist() {
+      const container = document.getElementById('playlist-container');
+      document.getElementById('playlist-count').textContent = allTracks.length;
+      container.innerHTML = allTracks.map((t, idx) => `
+        <button onclick="selectTrack(${idx})" class="w-full text-left p-3 rounded-xl flex items-center justify-between transition ${idx === musicState.currentIndex ? 'accent-bg/20 border accent-border accent-text' : 'hover:bg-slate-500/10 border border-transparent'}">
+          <div class="overflow-hidden pr-2">
+            <p class="text-xs font-bold truncate">${escapeHtml(t.title)}</p>
+            <p class="text-[11px] opacity-60 truncate">${escapeHtml(t.artist)}</p>
+          </div>
+          <span class="text-[10px] font-mono opacity-70 flex-shrink-0">${t.isLocal ? 'LOCAL' : t.isCloud ? 'CLOUD' : t.type === 'url' ? 'STREAM' : t.bpm + ' BPM'}</span>
+        </button>
+      `).join('');
+    }
+
+    function selectTrack(idx) {
+      musicState.currentIndex = idx;
+      musicState.elapsed = 0;
+      const track = allTracks[idx];
+      document.getElementById('track-title').textContent = track.title;
+      document.getElementById('track-artist').textContent = `${track.artist} ${track.bpm ? '• ' + track.bpm + ' BPM' : ''}`;
+      renderPlaylist();
+      if (musicState.isPlaying) {
+        stopMusicEngine();
+        startMusicEngine();
+      }
+    }
+
+    function togglePlayMusic() {
+      if (musicState.isPlaying) stopMusicEngine();
+      else startMusicEngine();
+    }
+
+    function startMusicEngine() {
+      musicState.isPlaying = true;
+      document.getElementById('play-pause-icon').setAttribute('data-lucide', 'pause');
+      document.getElementById('audio-status-dot').className = 'w-2 h-2 rounded-full bg-emerald-400 animate-ping';
+      document.getElementById('audio-status-text').textContent = 'PLAYING';
+      document.getElementById('nav-playing-indicator').classList.remove('hidden');
+      lucide.createIcons();
+
+      const track = allTracks[musicState.currentIndex];
+      if (track.type === 'url') {
+        musicState.audioEl.src = track.url;
+        musicState.audioEl.volume = musicState.volume;
+        musicState.audioEl.play().catch(() => {
+          showToast('Could not play this audio stream URL', 'alert-circle');
+          stopMusicEngine();
+        });
+      } else {
+        musicState.duration = 150;
+        const ctx = getAudioContext();
+        const stepMs = (60 / track.bpm / 2) * 1000;
+        musicState.intervalId = setInterval(() => {
+          playSynthStep(ctx, track);
+          musicState.elapsed += stepMs / 1000;
+          if (musicState.elapsed >= musicState.duration) musicState.elapsed = 0;
+          updateMusicProgressUI();
+        }, stepMs);
+      }
+    }
+
+    function stopMusicEngine() {
+      musicState.isPlaying = false;
+      clearInterval(musicState.intervalId);
+      musicState.audioEl.pause();
+      document.getElementById('play-pause-icon').setAttribute('data-lucide', 'play');
+      document.getElementById('audio-status-dot').className = 'w-2 h-2 rounded-full bg-slate-500';
+      document.getElementById('audio-status-text').textContent = 'PAUSED';
+      document.getElementById('nav-playing-indicator').classList.add('hidden');
+      lucide.createIcons();
+    }
+
+    function playSynthStep(ctx, track) {
+      const now = ctx.currentTime;
+      const noteMult = track.scale[musicState.step % track.scale.length];
+      const freq = track.baseFreq * noteMult * (musicState.step % 4 === 0 ? 1 : 2);
+
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = musicState.step % 2 === 0 ? 'sawtooth' : 'triangle';
+      osc.frequency.setValueAtTime(freq, now);
+
+      gain.gain.setValueAtTime(musicState.volume * 0.14, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.28);
+
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(now);
+      osc.stop(now + 0.3);
+      musicState.step++;
+    }
+
+    function nextTrack() { selectTrack((musicState.currentIndex + 1) % allTracks.length); }
+    function prevTrack() { selectTrack((musicState.currentIndex - 1 + allTracks.length) % allTracks.length); }
+
+    function setMusicVolume(val) {
+      musicState.volume = val / 100;
+      musicState.audioEl.volume = musicState.volume;
+      document.getElementById('volume-label').textContent = `${val}%`;
+    }
+
+    function seekMusic(pct) {
+      const track = allTracks[musicState.currentIndex];
+      if (track.type === 'url' && musicState.audioEl.duration) {
+        musicState.audioEl.currentTime = (pct / 100) * musicState.audioEl.duration;
+      } else {
+        musicState.elapsed = (pct / 100) * musicState.duration;
+        updateMusicProgressUI();
+      }
+    }
+
+    function formatSeconds(sec) {
+      const m = Math.floor(sec / 60);
+      const s = Math.floor(sec % 60).toString().padStart(2, '0');
+      return `${m}:${s}`;
+    }
+
+    function updateMusicProgressUI() {
+      const pct = musicState.duration ? (musicState.elapsed / musicState.duration) * 100 : 0;
+      document.getElementById('music-progress').value = pct;
+      document.getElementById('track-current-time').textContent = formatSeconds(musicState.elapsed);
+      document.getElementById('track-duration').textContent = formatSeconds(musicState.duration);
+    }
+
+    function handleLocalAudioUpload(event) {
+      const files = Array.from(event.target.files || []);
+      if (!files.length) return;
+      files.forEach(file => {
+        const blobUrl = URL.createObjectURL(file);
+        allTracks.unshift({
+          title: file.name.replace(/\.[^/.]+$/, ''),
+          artist: 'Local Device File',
+          url: blobUrl,
+          type: 'url',
+          isLocal: true
+        });
+      });
+      selectTrack(0);
+      startMusicEngine();
+      showToast(`Loaded ${files.length} local audio file(s)`, 'music');
+    }
+
+    function addCustomTrack() {
+      const titleInput = document.getElementById('custom-audio-title');
+      const urlInput = document.getElementById('custom-audio-url');
+      const url = urlInput.value.trim();
+      if (!url) return showToast('Enter a valid direct .mp3/.ogg URL', 'alert-circle');
+
+      allTracks.unshift({
+        title: titleInput.value.trim() || 'Custom Stream Track',
+        artist: 'External Stream',
+        url,
+        type: 'url'
+      });
+      titleInput.value = '';
+      urlInput.value = '';
+      selectTrack(0);
+      startMusicEngine();
+      showToast('Added custom audio stream', 'music');
+    }
+
+    // Audio Visualizer Loop
+    const visCanvas = document.getElementById('audio-visualizer');
+    const vCtx = visCanvas.getContext('2d');
+
+    function resizeVisualizerCanvas() {
+      if (!visCanvas.parentElement) return;
+      visCanvas.width = visCanvas.parentElement.clientWidth;
+      visCanvas.height = visCanvas.parentElement.clientHeight;
+    }
+
+    function renderVisualizerLoop(time) {
+      const w = visCanvas.width;
+      const h = visCanvas.height;
+      vCtx.clearRect(0, 0, w, h);
+
+      const bars = 42;
+      const barWidth = (w / bars) - 4;
+      for (let i = 0; i < bars; i++) {
+        let barHeight = 8;
+        if (musicState.isPlaying) {
+          const wave = Math.sin(time * 0.008 + i * 0.45) * 0.5 + 0.5;
+          const pulse = Math.cos(time * 0.015 - i * 0.2) * 0.5 + 0.5;
+          barHeight = Math.max(10, (wave * pulse) * (h * 0.78) * musicState.volume);
+        } else {
+          barHeight = 6 + Math.sin(time * 0.002 + i * 0.3) * 3;
+        }
+        const x = i * (barWidth + 4) + 2;
+        const y = h - barHeight;
+        vCtx.fillStyle = appState.settings.accent;
+        vCtx.beginPath();
+        vCtx.roundRect(x, y, barWidth, barHeight, 4);
+        vCtx.fill();
+      }
+      requestAnimationFrame(renderVisualizerLoop);
+    }
+
+    // =========================================================================
+    // 3. VIDEO PAGE: HOLO VIDEO THEATRE + LOCAL + CLOUD VIDEOS
+    // =========================================================================
+    const BASE_VIDEOS = [
+      { title: 'Quantum Nebula Simulation (4K)', meta: 'Nexus Visuals • Generative Shader', mode: 'spiral' },
+      { title: 'Cybernetic Data Stream', meta: 'Mainframe Feed • Digital Rain', mode: 'matrix' },
+      { title: 'Harmonic Synth Waveform', meta: 'Audio Lab • Oscilloscope', mode: 'waves' }
+    ];
+
+    let allVideos = [...BASE_VIDEOS];
+    let videoState = { activeDemoMode: 'spiral', isPlaying: true, isTheater: false };
+
+    window.mergeCloudVideos = function (cloudVideos) {
+      allVideos = [...cloudVideos, ...BASE_VIDEOS];
+      renderVideoPlaylist();
+      if (allVideos.length > 0) {
+        document.getElementById('dash-featured-video').textContent = allVideos[0].title;
+      }
+    };
+
+    function renderVideoPlaylist() {
+      const list = document.getElementById('video-list');
+      list.innerHTML = allVideos.map((v, i) => `
+        <button onclick="selectVideoItem(${i})" class="w-full text-left p-3 rounded-xl glass-panel hover:border-slate-500 transition flex items-center gap-3">
+          <div class="w-11 h-9 rounded-lg accent-bg/20 border accent-border flex items-center justify-center flex-shrink-0">
+            <i data-lucide="play" class="w-4 h-4 accent-text"></i>
+          </div>
+          <div class="overflow-hidden">
+            <p class="text-xs font-bold truncate">${escapeHtml(v.title)}</p>
+            <p class="text-[11px] opacity-60 truncate">${escapeHtml(v.meta)}</p>
+          </div>
+        </button>
+      `).join('');
+      lucide.createIcons();
+    }
+
+    function selectVideoItem(index) {
+      const vid = allVideos[index];
+      if (vid.url) {
+        playVideoUrl(vid.url);
+        return;
+      }
+      videoState.activeDemoMode = vid.mode || 'spiral';
+      videoState.isPlaying = true;
+      document.getElementById('video-demo-canvas').classList.remove('hidden');
+      document.getElementById('demo-video-controls').classList.remove('hidden');
+      document.getElementById('video-iframe').classList.add('hidden');
+      document.getElementById('video-iframe').src = '';
+      document.getElementById('video-native').classList.add('hidden');
+      document.getElementById('video-native').pause();
+
+      document.getElementById('current-video-title').textContent = vid.title;
+      document.getElementById('current-video-meta').textContent = vid.meta;
+      playUiSfx(520, 0.06);
+    }
+
+    function toggleDemoVideoPlay() {
+      videoState.isPlaying = !videoState.isPlaying;
+      document.getElementById('demo-video-play-icon').setAttribute('data-lucide', videoState.isPlaying ? 'pause' : 'play');
+      lucide.createIcons();
+    }
+
+    function loadCustomVideo() {
+      const rawUrl = document.getElementById('custom-video-url').value.trim();
+      if (!rawUrl) return showToast('Paste a YouTube or MP4 URL first', 'alert-circle');
+      playVideoUrl(rawUrl);
+    }
+
+    function playVideoUrl(rawUrl) {
+      const canvasEl = document.getElementById('video-demo-canvas');
+      const controlsEl = document.getElementById('demo-video-controls');
+      const iframeEl = document.getElementById('video-iframe');
+      const nativeEl = document.getElementById('video-native');
+
+      const ytMatch = rawUrl.match(/(?:youtube\.com\/(?:watch\?v=|embed\/|shorts\/)|youtu\.be\/)([a-zA-Z0-9_-]{11})/);
+      if (ytMatch) {
+        canvasEl.classList.add('hidden');
+        controlsEl.classList.add('hidden');
+        nativeEl.classList.add('hidden');
+        nativeEl.pause();
+        iframeEl.classList.remove('hidden');
+        iframeEl.src = `https://www.youtube.com/embed/${ytMatch[1]}?autoplay=1`;
+        showToast('Streaming YouTube video', 'play-circle');
+      } else {
+        canvasEl.classList.add('hidden');
+        controlsEl.classList.add('hidden');
+        iframeEl.classList.add('hidden');
+        iframeEl.src = '';
+        nativeEl.classList.remove('hidden');
+        nativeEl.src = rawUrl;
+        nativeEl.play().catch(() => {});
+        showToast('Streaming video file', 'film');
+      }
+    }
+
+    function handleLocalVideoUpload(event) {
+      const file = event.target.files?.[0];
+      if (!file) return;
+      const blobUrl = URL.createObjectURL(file);
+      playVideoUrl(blobUrl);
+      showToast(`Playing ${file.name}`, 'film');
+    }
+
+    function toggleTheaterMode() {
+      videoState.isTheater = !videoState.isTheater;
+      const playerCol = document.getElementById('video-player-col');
+      const listCol = document.getElementById('video-playlist-col');
+      const btnText = document.getElementById('theater-btn-text');
+
+      if (videoState.isTheater) {
+        playerCol.classList.replace('lg:col-span-2', 'lg:col-span-3');
+        listCol.classList.add('lg:col-span-3');
+        btnText.textContent = 'Standard View';
+      } else {
+        playerCol.classList.replace('lg:col-span-3', 'lg:col-span-2');
+        listCol.classList.remove('lg:col-span-3');
+        btnText.textContent = 'Theater Mode';
+      }
+      setTimeout(resizeVideoCanvas, 50);
+    }
+
+    const vidCanvas = document.getElementById('video-demo-canvas');
+    const vidCtx = vidCanvas.getContext('2d');
+
+    function resizeVideoCanvas() {
+      if (!vidCanvas.parentElement) return;
+      vidCanvas.width = vidCanvas.parentElement.clientWidth;
+      vidCanvas.height = vidCanvas.parentElement.clientHeight;
+    }
+
+    function renderVideoLoop(time) {
+      if (videoState.isPlaying && !vidCanvas.classList.contains('hidden')) {
+        const w = vidCanvas.width;
+        const h = vidCanvas.height;
+        vidCtx.fillStyle = 'rgba(5, 8, 20, 0.22)';
+        vidCtx.fillRect(0, 0, w, h);
+
+        if (videoState.activeDemoMode === 'spiral') {
+          const cx = w / 2, cy = h / 2;
+          for (let i = 0; i < 60; i++) {
+            const angle = i * 0.35 + time * 0.002;
+            const radius = i * 3.2;
+            vidCtx.fillStyle = appState.settings.accent;
+            vidCtx.beginPath();
+            vidCtx.arc(cx + Math.cos(angle) * radius, cy + Math.sin(angle) * radius, 3, 0, Math.PI * 2);
+            vidCtx.fill();
+          }
+        } else if (videoState.activeDemoMode === 'matrix') {
+          vidCtx.fillStyle = '#10b981';
+          vidCtx.font = '14px JetBrains Mono';
+          for (let col = 0; col < w; col += 22) {
+            const y = ((time * 0.15 + col * 17) % h);
+            const char = String.fromCharCode(0x30A0 + ((col + Math.floor(time * 0.01)) % 96));
+            vidCtx.fillText(char, col, y);
+          }
+        } else {
+          vidCtx.strokeStyle = appState.settings.accent;
+          vidCtx.lineWidth = 3;
+          vidCtx.beginPath();
+          for (let x = 0; x < w; x += 6) {
+            const y = h / 2 + Math.sin(x * 0.02 + time * 0.006) * 65 * Math.cos(x * 0.005);
+            if (x === 0) vidCtx.moveTo(x, y);
+            else vidCtx.lineTo(x, y);
+          }
+          vidCtx.stroke();
+        }
+      }
+      requestAnimationFrame(renderVideoLoop);
+    }
+
+    // =========================================================================
+    // 4. CYBER TOOLS: POMODORO, TASKS & CALCULATOR
+    // =========================================================================
+    let pomoSeconds = 25 * 60;
+    let pomoTotal = 25 * 60;
+    let pomoRunning = false;
+    let pomoTimerId = null;
+
+    function updatePomodoroDisplay() {
+      const m = Math.floor(pomoSeconds / 60).toString().padStart(2, '0');
+      const s = (pomoSeconds % 60).toString().padStart(2, '0');
+      document.getElementById('pomo-display').textContent = `${m}:${s}`;
+    }
+
+    function setPomodoroMode(minutes, label) {
+      clearInterval(pomoTimerId);
+      pomoRunning = false;
+      pomoSeconds = minutes * 60;
+      pomoTotal = minutes * 60;
+      document.getElementById('pomo-mode-badge').textContent = label;
+      document.getElementById('pomo-start-btn').textContent = 'Start Timer';
+      document.getElementById('pomo-subtext').textContent = 'READY';
+      updatePomodoroDisplay();
+      playUiSfx(540, 0.06);
+    }
+
+    function togglePomodoro() {
+      if (pomoRunning) {
+        clearInterval(pomoTimerId);
+        pomoRunning = false;
+        document.getElementById('pomo-start-btn').textContent = 'Resume';
+        document.getElementById('pomo-subtext').textContent = 'PAUSED';
+      } else {
+        pomoRunning = true;
+        document.getElementById('pomo-start-btn').textContent = 'Pause';
+        document.getElementById('pomo-subtext').textContent = 'RUNNING';
+        pomoTimerId = setInterval(() => {
+          if (pomoSeconds > 0) {
+            pomoSeconds--;
+            updatePomodoroDisplay();
+          } else {
+            clearInterval(pomoTimerId);
+            pomoRunning = false;
+            document.getElementById('pomo-start-btn').textContent = 'Start Timer';
+            document.getElementById('pomo-subtext').textContent = 'COMPLETED!';
+            playUiSfx(880, 0.35, 'triangle');
+            showToast('Pomodoro session complete!', 'timer');
+          }
+        }, 1000);
+      }
+    }
+
+    function resetPomodoro() {
+      clearInterval(pomoTimerId);
+      pomoRunning = false;
+      pomoSeconds = pomoTotal;
+      document.getElementById('pomo-start-btn').textContent = 'Start Timer';
+      document.getElementById('pomo-subtext').textContent = 'READY';
+      updatePomodoroDisplay();
+    }
+
+    // Todo Task Manager
+    function renderTodos() {
+      const list = document.getElementById('todo-list');
+      const doneCount = appState.todos.filter(t => t.done).length;
+      document.getElementById('task-counter').textContent = `${doneCount}/${appState.todos.length} Done`;
+      document.getElementById('stat-tasks-done').textContent = doneCount;
+
+      if (appState.todos.length === 0) {
+        list.innerHTML = `<p class="text-xs opacity-50 italic text-center py-6">No tasks yet. Add one above!</p>`;
+        return;
+      }
+
+      list.innerHTML = appState.todos.map(t => `
+        <div class="p-2.5 rounded-xl bg-slate-900/60 border border-slate-700/50 flex items-center justify-between gap-2">
+          <button onclick="toggleTodo(${t.id})" class="flex items-center gap-2.5 text-left flex-1 overflow-hidden">
+            <span class="w-4 h-4 rounded border ${t.done ? 'accent-bg accent-border text-slate-950' : 'border-slate-500'} flex items-center justify-center text-[10px] font-bold flex-shrink-0">
+              ${t.done ? '✓' : ''}
+            </span>
+            <span class="text-xs truncate ${t.done ? 'line-through opacity-50' : ''}">${escapeHtml(t.text)}</span>
+          </button>
+          <button onclick="deleteTodo(${t.id})" class="text-rose-400 hover:text-rose-300 p-1" title="Delete">
+            <i data-lucide="x" class="w-3.5 h-3.5"></i>
+          </button>
+        </div>
+      `).join('');
+      lucide.createIcons();
+    }
+
+    function addTodoTask(e) {
+      e.preventDefault();
+      const input = document.getElementById('todo-input');
+      const text = input.value.trim();
+      if (!text) return;
+      appState.todos.unshift({ id: Date.now(), text, done: false });
+      input.value = '';
+      saveState();
+      renderTodos();
+      playUiSfx(600, 0.06);
+    }
+
+    function toggleTodo(id) {
+      const task = appState.todos.find(t => t.id === id);
+      if (task) task.done = !task.done;
+      saveState();
+      renderTodos();
+      playUiSfx(520, 0.05);
+    }
+
+    function deleteTodo(id) {
+      appState.todos = appState.todos.filter(t => t.id !== id);
+      saveState();
+      renderTodos();
+    }
+
+    // Neon Calculator
+    let calcExpr = '';
+    function calcInput(val) {
+      calcExpr += val;
+      document.getElementById('calc-display').textContent = calcExpr;
+      playUiSfx(460, 0.03);
+    }
+    function calcClear() {
+      calcExpr = '';
+      document.getElementById('calc-display').textContent = '0';
+      document.getElementById('calc-history').textContent = '';
+    }
+    function calcBackspace() {
+      calcExpr = calcExpr.slice(0, -1);
+      document.getElementById('calc-display').textContent = calcExpr || '0';
+    }
+    function calcEvaluate() {
+      if (!calcExpr) return;
+      try {
+        // Safe arithmetic sanitization
+        const sanitized = calcExpr.replace(/[^0-9+\-*/.%()]/g, '');
+        const result = Function('"use strict";return (' + sanitized + ')')();
+        document.getElementById('calc-history').textContent = calcExpr + ' =';
+        calcExpr = String(Number(result.toFixed(8)));
+        document.getElementById('calc-display').textContent = calcExpr;
+        playUiSfx(680, 0.07);
+      } catch (e) {
+        document.getElementById('calc-display').textContent = 'Error';
+        calcExpr = '';
+      }
+    }
+
+    // =========================================================================
+    // 5. PROFILE PAGE
+    // =========================================================================
+    function initAvatarSelector() {
+      const avatars = ['🚀', '👾', '🤖', '🦊', '🐉', '🧑‍🚀', '⚡', '🔮', '🎧', '🛸'];
+      document.getElementById('avatar-selector').innerHTML = avatars.map(av => `
+        <button type="button" onclick="selectAvatar('${av}')" class="w-10 h-10 rounded-xl glass-panel hover:border-cyan-400 text-xl flex items-center justify-center transition">
+          ${av}
+        </button>
+      `).join('');
+    }
+
+    function selectAvatar(emoji) {
+      appState.profile.avatar = emoji;
+      appState.profile.avatarUrl = '';
+      document.getElementById('input-avatar-url').value = '';
+      saveState();
+      playUiSfx(580, 0.05);
+    }
+
+    function saveProfile() {
+      const name = document.getElementById('input-username').value.trim();
+      const handle = document.getElementById('input-handle').value.trim();
+      const status = document.getElementById('input-status').value.trim();
+      const bio = document.getElementById('input-bio').value.trim();
+      const avatarUrl = document.getElementById('input-avatar-url').value.trim();
+
+      if (name) appState.profile.username = name;
+      if (handle) appState.profile.handle = handle.startsWith('@') ? handle : '@' + handle;
+      if (status) appState.profile.status = status;
+      appState.profile.bio = bio;
+      appState.profile.avatarUrl = avatarUrl;
+
+      saveState();
+      updateClockAndGreeting();
+      playUiSfx(660, 0.08);
+      showToast('Profile updated!', 'check-circle');
+    }
+
+    function updateProfileUI() {
+      const { username, handle, status, bio, avatar, avatarUrl } = appState.profile;
+
+      const renderAv = (el) => {
+        if (avatarUrl) {
+          el.innerHTML = `<img src="${escapeHtml(avatarUrl)}" alt="Avatar" class="w-full h-full object-cover" onerror="this.parentElement.textContent='${avatar}'">`;
+        } else {
+          el.textContent = avatar;
+        }
+      };
+
+      renderAv(document.getElementById('sidebar-avatar'));
+      renderAv(document.getElementById('profile-avatar-display'));
+
+      document.getElementById('sidebar-username').textContent = username;
+      document.getElementById('sidebar-handle').textContent = handle;
+
+      document.getElementById('profile-name-display').textContent = username;
+      document.getElementById('profile-handle-display').textContent = handle;
+      document.getElementById('profile-status-display').textContent = status;
+      document.getElementById('profile-bio-display').textContent = bio;
+
+      document.getElementById('input-username').value = username;
+      document.getElementById('input-handle').value = handle;
+      document.getElementById('input-status').value = status;
+      document.getElementById('input-bio').value = bio;
+      document.getElementById('input-avatar-url').value = avatarUrl || '';
+      document.getElementById('stat-messages-sent').textContent = appState.messagesSentCount || 0;
+    }
+
+    // =========================================================================
+    // 6. SETTINGS PAGE
+    // =========================================================================
+    function applySettingsUI() {
+      const { theme, accent, accentGlow, sfx, glassBlur } = appState.settings;
+      document.documentElement.style.setProperty('--accent-color', accent);
+      document.documentElement.style.setProperty('--accent-glow', accentGlow);
+      document.documentElement.style.setProperty('--glass-blur', `${glassBlur}px`);
+
+      if (theme === 'light') {
+        document.documentElement.classList.add('light-theme');
+        document.getElementById('theme-mode-btn').textContent = 'Light Mode';
+      } else {
+        document.documentElement.classList.remove('light-theme');
+        document.getElementById('theme-mode-btn').textContent = 'Dark Mode';
+      }
+
+      document.getElementById('setting-sfx').checked = sfx;
+      document.getElementById('setting-blur').value = glassBlur;
+      document.getElementById('blur-intensity-label').textContent = `${glassBlur}px`;
+    }
+
+    function toggleThemeMode() {
+      appState.settings.theme = appState.settings.theme === 'dark' ? 'light' : 'dark';
+      applySettingsUI();
+      saveState();
+      playUiSfx(520, 0.06);
+    }
+
+    function setAccentColor(hex, glow) {
+      appState.settings.accent = hex;
+      appState.settings.accentGlow = glow;
+      applySettingsUI();
+      saveState();
+      playUiSfx(620, 0.06);
+      showToast('Neon accent updated', 'palette');
+    }
+
+    function toggleSfx(enabled) {
+      appState.settings.sfx = enabled;
+      saveState();
+    }
+
+    function updateGlassBlur(val) {
+      appState.settings.glassBlur = parseInt(val);
+      document.documentElement.style.setProperty('--glass-blur', `${val}px`);
+      document.getElementById('blur-intensity-label').textContent = `${val}px`;
+      saveState();
+    }
+
+    function resetLocalData() {
+      localStorage.removeItem('nexus_portal_v2');
+      appState = JSON.parse(JSON.stringify(DEFAULT_STATE));
+      scratchpadEl.value = '';
+      saveState();
+      applySettingsUI();
+      renderTodos();
+      showToast('Local cache reset to defaults', 'refresh-cw');
+    }
+
+    // =========================================================================
+    // 7. CONTACT OWNER: REAL-TIME SUBMISSION & LIVE REPLIES
+    // =========================================================================
+    async function submitContactForm(e) {
+      e.preventDefault();
+      const name = document.getElementById('contact-name').value.trim();
+      const email = document.getElementById('contact-email').value.trim();
+      const subject = document.getElementById('contact-subject').value;
+      const message = document.getElementById('contact-message').value.trim();
+
+      if (!name || !email || !message) return;
+
+      const btn = document.getElementById('contact-submit-btn');
+      const btnText = document.getElementById('contact-submit-text');
+      btn.disabled = true;
+      btnText.textContent = 'Transmitting...';
+
+      try {
+        await window.sendCloudMessage({ name, email, subject, message });
+        appState.messagesSentCount = (appState.messagesSentCount || 0) + 1;
+        saveState();
+        e.target.reset();
+        playUiSfx(720, 0.12);
+        showToast('Message delivered to Owner!', 'check-circle');
+      } catch (err) {
+        console.error(err);
+        showToast('Failed to send message. Try again.', 'alert-circle');
+      } finally {
+        btn.disabled = false;
+        btnText.textContent = 'Send Message to Owner';
+      }
+    }
+
+    window.renderSystemStatus = function (statusData) {
+      const bannerEl = document.getElementById('system-status-banner');
+      const dotEl = document.getElementById('system-status-dot');
+      const modeEl = document.getElementById('system-status-mode');
+      const textEl = document.getElementById('system-status-text');
+      if (!bannerEl || !statusData) return;
+
+      const mode = statusData.mode || 'Online';
+      const banner = (statusData.banner || '').trim();
+      const isMaintenance = mode === 'Maintenance';
+
+      if (!isMaintenance && !banner) {
+        bannerEl.classList.add('hidden');
+        return;
+      }
+
+      bannerEl.classList.remove('hidden', 'border-emerald-500/30', 'border-amber-500/50', 'bg-amber-500/10');
+      if (isMaintenance) {
+        bannerEl.classList.add('border-amber-500/50', 'bg-amber-500/10');
+        dotEl.className = 'w-2.5 h-2.5 rounded-full bg-amber-400 animate-pulse flex-shrink-0';
+        modeEl.className = 'px-2 py-0.5 rounded-md text-[10px] font-mono font-bold uppercase tracking-wider bg-amber-500/20 text-amber-300 flex-shrink-0';
+        modeEl.textContent = 'MAINTENANCE';
+        textEl.textContent = banner || 'System is currently undergoing scheduled maintenance.';
+      } else {
+        bannerEl.classList.add('border-emerald-500/30');
+        dotEl.className = 'w-2.5 h-2.5 rounded-full bg-emerald-400 animate-pulse flex-shrink-0';
+        modeEl.className = 'px-2 py-0.5 rounded-md text-[10px] font-mono font-bold uppercase tracking-wider bg-emerald-500/20 text-emerald-300 flex-shrink-0';
+        modeEl.textContent = 'ONLINE';
+        textEl.textContent = banner;
+      }
+      lucide.createIcons();
+    };
+
+    let knownRepliedKeys = new Set(JSON.parse(localStorage.getItem('nexus_known_replies') || '[]'));
+
+    window.renderMyMessages = function (messages) {
+      const container = document.getElementById('message-history-list');
+      document.getElementById('msg-log-count').textContent = messages.length;
+
+      // Notify visitor when a new reply arrives from the Owner
+      let hasNewReply = false;
+      messages.forEach(m => {
+        if (m.reply && m.reply.trim().length > 0) {
+          const replyKey = `${m.id}_${m.repliedAtMs || m.reply.length}`;
+          if (!knownRepliedKeys.has(replyKey)) {
+            knownRepliedKeys.add(replyKey);
+            hasNewReply = true;
+          }
+        }
+      });
+      if (hasNewReply) {
+        localStorage.setItem('nexus_known_replies', JSON.stringify([...knownRepliedKeys]));
+        if (typeof showToast === 'function') {
+          showToast('New reply received from Owner!', 'message-square');
+        }
+      }
+
+      // Count messages that have an admin reply
+      const repliedCount = messages.filter(m => m.reply && m.reply.trim().length > 0).length;
+      const badge = document.getElementById('nav-unread-replies');
+      if (repliedCount > 0) {
+        badge.textContent = `${repliedCount} Reply`;
+        badge.classList.remove('hidden');
+      } else {
+        badge.classList.add('hidden');
+      }
+
+      if (messages.length === 0) {
+        container.innerHTML = `<p class="opacity-50 italic">No messages sent yet. Send a message to see live replies from the Owner here!</p>`;
+        return;
+      }
+
+      container.innerHTML = messages.map(m => {
+        const timeStr = m.createdAtMs ? new Date(m.createdAtMs).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '';
+        const hasReply = m.reply && m.reply.trim().length > 0;
+        return `
+          <div class="p-3.5 rounded-xl bg-slate-900/65 border ${hasReply ? 'accent-border' : 'border-slate-700/50'} space-y-2">
+            <div class="flex items-center justify-between gap-2">
+              <span class="font-bold accent-text">${escapeHtml(m.subject)}</span>
+              <span class="text-[10px] font-mono opacity-50">${timeStr}</span>
+            </div>
+            <p class="opacity-85 leading-relaxed">${escapeHtml(m.message)}</p>
+
+            ${hasReply ? `
+              <div class="mt-2 p-2.5 rounded-lg accent-bg/15 border-l-2 accent-border space-y-1">
+                <p class="text-[10px] font-mono font-bold accent-text flex items-center gap-1">
+                  <i data-lucide="corner-down-right" class="w-3 h-3"></i> OWNER REPLY:
+                </p>
+                <p class="text-xs font-medium">${escapeHtml(m.reply)}</p>
+              </div>
+            ` : `
+              <p class="text-[10px] font-mono opacity-45 flex items-center gap-1">
+                <span class="w-1.5 h-1.5 rounded-full bg-amber-400"></span> Status: ${escapeHtml(m.status || 'unread')}
+              </p>
+            `}
+          </div>
+        `;
+      }).join('');
+      lucide.createIcons();
+    };
+
+    // =========================================================================
+    // WINDOW ONLOAD
+    // =========================================================================
+    window.addEventListener('resize', () => {
+      resizeVisualizerCanvas();
+      resizeVideoCanvas();
+    });
+
+    window.onload = function () {
+      lucide.createIcons();
+      applySettingsUI();
+      initAvatarSelector();
+      updateProfileUI();
+      updateClockAndGreeting();
+      setInterval(updateClockAndGreeting, 1000);
+
+      renderPlaylist();
+      renderVideoPlaylist();
+      renderTodos();
+      updatePomodoroDisplay();
+
+      if (typeof window.syncLocalBridgeIfNeeded === 'function') {
+        window.syncLocalBridgeIfNeeded();
+      } else {
+        window.renderAnnouncements([]);
+      }
+
+      resizeVisualizerCanvas();
+      resizeVideoCanvas();
+      requestAnimationFrame(renderVisualizerLoop);
+      requestAnimationFrame(renderVideoLoop);
+    };
+  </script>
+</body>
+</html>

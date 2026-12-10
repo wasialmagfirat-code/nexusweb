@@ -1,0 +1,1405 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>NexusOS // Admin Studio Control Panel</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Lucide Icons -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <!-- Google Fonts: Inter & JetBrains Mono -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          }
+        }
+      }
+    }
+  </script>
+
+  <style>
+    :root {
+      --bg-deep: #060913;
+      --bg-panel: rgba(15, 23, 42, 0.78);
+      --accent-cyan: #06b6d4;
+      --accent-emerald: #10b981;
+      --border-subtle: rgba(255, 255, 255, 0.08);
+    }
+
+    body {
+      background-color: var(--bg-deep);
+      color: #f8fafc;
+      font-family: 'Inter', sans-serif;
+      overflow-x: hidden;
+      background-image:
+        radial-gradient(circle at 12% 18%, rgba(6, 182, 212, 0.08) 0%, transparent 40%),
+        radial-gradient(circle at 88% 82%, rgba(16, 185, 129, 0.07) 0%, transparent 40%);
+    }
+
+    .glass-panel {
+      background: var(--bg-panel);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border: 1px solid var(--border-subtle);
+    }
+
+    .nav-btn.active {
+      background: linear-gradient(90deg, rgba(6, 182, 212, 0.2) 0%, transparent 100%);
+      border-left: 3px solid #06b6d4;
+      color: #22d3ee;
+    }
+
+    .studio-section {
+      display: none;
+      animation: panelFadeIn 0.28s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+    .studio-section.active {
+      display: block;
+    }
+
+    @keyframes panelFadeIn {
+      from { opacity: 0; transform: translateY(8px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: rgba(148, 163, 184, 0.25); border-radius: 999px; }
+    ::-webkit-scrollbar-thumb:hover { background: #06b6d4; }
+  </style>
+</head>
+<body class="min-h-screen selection:bg-cyan-500 selection:text-slate-950">
+
+  <!-- Toast Notification Container -->
+  <div id="toast-container" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+  <!-- ======================================================================= -->
+  <!-- 1. SECURITY & MASTER PIN LOCK SCREEN                                    -->
+  <!-- ======================================================================= -->
+  <div id="lock-screen" class="fixed inset-0 z-50 bg-[#060913]/95 backdrop-blur-xl flex items-center justify-center p-4">
+    <div class="glass-panel w-full max-w-md rounded-3xl p-7 sm:p-8 border border-cyan-500/25 shadow-2xl space-y-6 text-center">
+      <div class="mx-auto w-16 h-16 rounded-2xl bg-gradient-to-br from-cyan-400 to-emerald-400 flex items-center justify-center text-slate-950 shadow-lg shadow-cyan-500/25">
+        <i data-lucide="shield-check" class="w-9 h-9"></i>
+      </div>
+
+      <div>
+        <span class="inline-block px-3 py-1 rounded-full text-[11px] font-mono bg-cyan-500/15 text-cyan-300 border border-cyan-500/30 mb-2">
+          RESTRICTED COMMAND ACCESS
+        </span>
+        <h1 class="text-2xl font-extrabold tracking-tight">NexusOS <span class="text-cyan-400">Admin Studio</span></h1>
+        <p class="text-xs text-slate-400 mt-1">Enter your Master Admin PIN or Password to unlock system controls.</p>
+      </div>
+
+      <form onsubmit="handleAdminLogin(event)" class="space-y-4 text-left">
+        <div>
+          <label class="text-[11px] font-mono uppercase text-slate-400 block mb-1.5">Master PIN / Password</label>
+          <div class="relative">
+            <input type="password" id="admin-pin-input" required placeholder="••••••••" autocomplete="off"
+              class="w-full px-4 py-3 rounded-xl bg-slate-950/90 border border-slate-700 focus:border-cyan-400 text-center font-mono text-lg tracking-widest outline-none transition">
+          </div>
+          <p id="login-error-msg" class="text-xs text-rose-400 mt-1.5 hidden font-mono text-center">Invalid PIN/Password. Access Denied.</p>
+        </div>
+
+        <button type="submit" class="w-full py-3 rounded-xl bg-gradient-to-r from-cyan-500 to-emerald-500 text-slate-950 font-extrabold text-sm hover:opacity-95 transition shadow-lg shadow-cyan-500/20 flex items-center justify-center gap-2">
+          <i data-lucide="unlock" class="w-4 h-4"></i>
+          <span>Unlock Control Panel</span>
+        </button>
+      </form>
+
+      <div class="pt-3 border-t border-slate-800 text-xs text-slate-400 font-mono">
+        Default Master PIN: <span class="text-cyan-400 font-bold">1234</span> or <span class="text-emerald-400 font-bold">admin2026</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- ======================================================================= -->
+  <!-- 2. MAIN ADMIN STUDIO APPLICATION SHELL                                  -->
+  <!-- ======================================================================= -->
+  <div id="studio-app" class="hidden min-h-screen flex flex-col md:flex-row">
+
+    <!-- Mobile Top Header -->
+    <header class="md:hidden glass-panel border-b border-slate-800 px-4 py-3 flex items-center justify-between sticky top-0 z-40">
+      <div class="flex items-center gap-2.5">
+        <div class="w-8 h-8 rounded-lg bg-cyan-500 flex items-center justify-center text-slate-950 font-bold">
+          <i data-lucide="terminal" class="w-5 h-5"></i>
+        </div>
+        <span class="font-extrabold text-base tracking-tight">Nexus<span class="text-cyan-400">Studio</span></span>
+      </div>
+      <button id="mobile-nav-toggle" class="p-2 rounded-lg hover:bg-slate-800 transition" aria-label="Toggle Menu">
+        <i data-lucide="menu" class="w-5 h-5"></i>
+      </button>
+    </header>
+
+    <!-- Persistent Left Sidebar -->
+    <aside id="studio-sidebar" class="glass-panel border-r border-slate-800/80 w-full md:w-64 lg:w-72 flex-shrink-0 flex flex-col justify-between fixed md:sticky top-[57px] md:top-0 h-[calc(100vh-57px)] md:h-screen z-30 transform -translate-x-full md:translate-x-0 transition-transform duration-300">
+      <div>
+        <!-- Brand Header -->
+        <div class="hidden md:flex items-center gap-3 px-6 py-6 border-b border-slate-800/80">
+          <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-cyan-400 to-emerald-400 flex items-center justify-center text-slate-950 font-extrabold shadow-lg shadow-cyan-500/20">
+            <i data-lucide="terminal" class="w-6 h-6"></i>
+          </div>
+          <div>
+            <h2 class="font-extrabold text-lg tracking-tight leading-none">Nexus<span class="text-cyan-400">Studio</span></h2>
+            <p class="text-[11px] font-mono text-slate-400 mt-1 flex items-center gap-1.5">
+              <span id="sidebar-sync-dot" class="w-2 h-2 rounded-full bg-amber-400"></span>
+              <span id="sidebar-sync-label">INITIALIZING...</span>
+            </p>
+          </div>
+        </div>
+
+        <!-- Navigation Menu -->
+        <nav class="p-3 space-y-1.5 mt-2">
+          <button onclick="switchStudioTab('overview')" data-tab="overview" class="nav-btn active w-full flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-medium text-slate-300 hover:bg-slate-800/50 transition">
+            <i data-lucide="activity" class="w-4 h-4"></i>
+            <span>Command Overview</span>
+          </button>
+
+          <button onclick="switchStudioTab('inbox')" data-tab="inbox" class="nav-btn w-full flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-medium text-slate-300 hover:bg-slate-800/50 transition">
+            <i data-lucide="life-buoy" class="w-4 h-4"></i>
+            <span>Inbox & Bug Desk</span>
+            <span id="sidebar-pending-badge" class="hidden ml-auto px-2 py-0.5 text-[10px] font-mono font-bold rounded-full bg-amber-500 text-slate-950">0</span>
+          </button>
+
+          <button onclick="switchStudioTab('announcements')" data-tab="announcements" class="nav-btn w-full flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-medium text-slate-300 hover:bg-slate-800/50 transition">
+            <i data-lucide="megaphone" class="w-4 h-4"></i>
+            <span>Announcements</span>
+          </button>
+
+          <button onclick="switchStudioTab('media')" data-tab="media" class="nav-btn w-full flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-medium text-slate-300 hover:bg-slate-800/50 transition">
+            <i data-lucide="disc-3" class="w-4 h-4"></i>
+            <span>Cloud Media Hub</span>
+          </button>
+
+          <button onclick="switchStudioTab('settings')" data-tab="settings" class="nav-btn w-full flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-medium text-slate-300 hover:bg-slate-800/50 transition">
+            <i data-lucide="settings" class="w-4 h-4"></i>
+            <span>Security & Sync Guide</span>
+          </button>
+        </nav>
+      </div>
+
+      <!-- Footer Lock Action -->
+      <div class="p-4 border-t border-slate-800/80 space-y-2">
+        <div class="px-3 py-2 rounded-xl bg-slate-900/70 border border-slate-800 text-[11px] font-mono text-slate-400 flex items-center justify-between">
+          <span>MODE:</span>
+          <span id="footer-mode-pill" class="text-emerald-400 font-bold">CONNECTED</span>
+        </div>
+        <button onclick="lockStudio()" class="w-full py-2.5 px-4 rounded-xl bg-rose-500/15 hover:bg-rose-500/25 border border-rose-500/30 text-rose-400 text-xs font-bold flex items-center justify-center gap-2 transition">
+          <i data-lucide="lock" class="w-3.5 h-3.5"></i>
+          <span>Lock Admin Studio</span>
+        </button>
+      </div>
+    </aside>
+
+    <!-- Main Studio Content Viewport -->
+    <main class="flex-1 min-w-0 p-4 sm:p-6 lg:p-8 max-w-7xl mx-auto w-full">
+
+      <!-- =================================================================== -->
+      <!-- TAB 1: DASHBOARD OVERVIEW & LIVE SYSTEM STATUS SWITCHER             -->
+      <!-- =================================================================== -->
+      <section id="tab-overview" class="studio-section active space-y-6">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div>
+            <h1 class="text-2xl sm:text-3xl font-extrabold tracking-tight">Command Overview</h1>
+            <p class="text-xs sm:text-sm text-slate-400 mt-1">Monitor live NexusOS traffic, resolve bug reports, and broadcast updates globally.</p>
+          </div>
+          <div class="glass-panel px-4 py-2 rounded-xl text-xs font-mono text-cyan-300 flex items-center gap-2 self-start sm:self-auto">
+            <span class="w-2 h-2 rounded-full bg-emerald-400 animate-ping"></span>
+            <span id="studio-live-clock">00:00:00</span>
+          </div>
+        </div>
+
+        <!-- 4 Real-Time KPI Cards -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+          <div class="glass-panel p-5 rounded-2xl border-l-4 border-cyan-400 space-y-2">
+            <div class="flex items-center justify-between text-slate-400">
+              <span class="text-xs font-mono uppercase">Total Messages</span>
+              <i data-lucide="mail" class="w-4 h-4 text-cyan-400"></i>
+            </div>
+            <p id="kpi-total-messages" class="text-3xl font-extrabold">0</p>
+            <p class="text-[11px] text-slate-400">All user inquiries & feedback</p>
+          </div>
+
+          <div class="glass-panel p-5 rounded-2xl border-l-4 border-amber-400 space-y-2">
+            <div class="flex items-center justify-between text-slate-400">
+              <span class="text-xs font-mono uppercase">Pending Bug Reports</span>
+              <i data-lucide="bug" class="w-4 h-4 text-amber-400"></i>
+            </div>
+            <p id="kpi-pending-bugs" class="text-3xl font-extrabold text-amber-400">0</p>
+            <p class="text-[11px] text-slate-400">Awaiting owner resolution</p>
+          </div>
+
+          <div class="glass-panel p-5 rounded-2xl border-l-4 border-emerald-400 space-y-2">
+            <div class="flex items-center justify-between text-slate-400">
+              <span class="text-xs font-mono uppercase">Active Announcements</span>
+              <i data-lucide="megaphone" class="w-4 h-4 text-emerald-400"></i>
+            </div>
+            <p id="kpi-announcements" class="text-3xl font-extrabold text-emerald-400">0</p>
+            <p class="text-[11px] text-slate-400">Live on NexusOS Dashboard</p>
+          </div>
+
+          <div class="glass-panel p-5 rounded-2xl border-l-4 border-purple-400 space-y-2">
+            <div class="flex items-center justify-between text-slate-400">
+              <span class="text-xs font-mono uppercase">Live Media Items</span>
+              <i data-lucide="music" class="w-4 h-4 text-purple-400"></i>
+            </div>
+            <p id="kpi-media-count" class="text-3xl font-extrabold text-purple-400">0</p>
+            <p class="text-[11px] text-slate-400">Cloud audio & video streams</p>
+          </div>
+        </div>
+
+        <!-- Quick System Status Switcher -->
+        <div class="glass-panel rounded-2xl p-6 space-y-5">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-800 pb-4">
+            <div>
+              <h3 class="font-bold text-lg flex items-center gap-2">
+                <i data-lucide="radio" class="w-5 h-5 text-cyan-400"></i>
+                Main NexusOS System Status Switcher
+              </h3>
+              <p class="text-xs text-slate-400 mt-0.5">Broadcast operational status and a live status banner to the main website.</p>
+            </div>
+            <span id="current-status-pill" class="px-3 py-1 rounded-full text-xs font-mono font-bold bg-emerald-500/20 text-emerald-400 border border-emerald-500/40 self-start sm:self-auto">
+              STATUS: ONLINE
+            </span>
+          </div>
+
+          <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
+            <button type="button" onclick="selectSystemMode('Online')" id="mode-btn-Online"
+              class="p-4 rounded-xl border border-emerald-500/40 bg-emerald-500/10 text-left transition hover:bg-emerald-500/20">
+              <div class="flex items-center gap-2 font-bold text-sm text-emerald-400">
+                <span class="w-2.5 h-2.5 rounded-full bg-emerald-400"></span>
+                Online
+              </div>
+              <p class="text-xs text-slate-400 mt-1">All systems operational & media streaming normally.</p>
+            </button>
+
+            <button type="button" onclick="selectSystemMode('Fixing Bugs')" id="mode-btn-Fixing Bugs"
+              class="p-4 rounded-xl border border-slate-700 bg-slate-900/50 text-left transition hover:border-amber-400/50">
+              <div class="flex items-center gap-2 font-bold text-sm text-amber-400">
+                <span class="w-2.5 h-2.5 rounded-full bg-amber-400"></span>
+                Fixing Bugs
+              </div>
+              <p class="text-xs text-slate-400 mt-1">Active patch deployment in progress; site remains accessible.</p>
+            </button>
+
+            <button type="button" onclick="selectSystemMode('Maintenance Mode')" id="mode-btn-Maintenance Mode"
+              class="p-4 rounded-xl border border-slate-700 bg-slate-900/50 text-left transition hover:border-rose-400/50">
+              <div class="flex items-center gap-2 font-bold text-sm text-rose-400">
+                <span class="w-2.5 h-2.5 rounded-full bg-rose-400"></span>
+                Maintenance Mode
+              </div>
+              <p class="text-xs text-slate-400 mt-1">Display maintenance notice banner across NexusOS.</p>
+            </button>
+          </div>
+
+          <div class="flex flex-col sm:flex-row gap-3 pt-2">
+            <input type="text" id="system-banner-input" placeholder="Custom status banner message (e.g. 'All systems nominal • v2.4 live')"
+              class="flex-1 px-4 py-2.5 rounded-xl bg-slate-950/90 border border-slate-700 text-sm outline-none focus:border-cyan-400">
+            <button onclick="saveSystemStatus()" class="px-6 py-2.5 rounded-xl bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-bold text-sm transition whitespace-nowrap">
+              Update Live Status
+            </button>
+          </div>
+        </div>
+
+        <!-- Recent Messages Preview -->
+        <div class="glass-panel rounded-2xl p-6 space-y-4">
+          <div class="flex items-center justify-between">
+            <h3 class="font-bold text-base flex items-center gap-2">
+              <i data-lucide="inbox" class="w-4 h-4 text-cyan-400"></i>
+              Recent Incoming Transmissions
+            </h3>
+            <button onclick="switchStudioTab('inbox')" class="text-xs font-mono text-cyan-400 hover:underline">Open Full Help Desk →</button>
+          </div>
+          <div id="overview-recent-messages" class="space-y-3">
+            <p class="text-xs text-slate-500 italic">Waiting for incoming messages...</p>
+          </div>
+        </div>
+      </section>
+
+      <!-- =================================================================== -->
+      <!-- TAB 2: INBOX & BUG FIX HELP DESK (nexus_messages)                   -->
+      <!-- =================================================================== -->
+      <section id="tab-inbox" class="studio-section space-y-6">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div>
+            <h1 class="text-2xl sm:text-3xl font-extrabold tracking-tight">Inbox & Bug Fix Help Desk</h1>
+            <p class="text-xs sm:text-sm text-slate-400 mt-1">Read user messages, update bug resolution status, and send live replies directly to NexusOS.</p>
+          </div>
+
+          <!-- Status Filter Buttons -->
+          <div class="flex flex-wrap gap-2">
+            <button onclick="setMessageFilter('All')" data-filter="All" class="msg-filter-btn px-3.5 py-1.5 rounded-xl text-xs font-bold bg-cyan-500 text-slate-950 transition">All</button>
+            <button onclick="setMessageFilter('Pending')" data-filter="Pending" class="msg-filter-btn px-3.5 py-1.5 rounded-xl text-xs font-bold glass-panel text-slate-300 hover:border-amber-400 transition">Pending</button>
+            <button onclick="setMessageFilter('In Progress')" data-filter="In Progress" class="msg-filter-btn px-3.5 py-1.5 rounded-xl text-xs font-bold glass-panel text-slate-300 hover:border-cyan-400 transition">In Progress</button>
+            <button onclick="setMessageFilter('Fixed')" data-filter="Fixed" class="msg-filter-btn px-3.5 py-1.5 rounded-xl text-xs font-bold glass-panel text-slate-300 hover:border-emerald-400 transition">Fixed</button>
+          </div>
+        </div>
+
+        <div id="inbox-messages-list" class="space-y-4">
+          <!-- Populated dynamically in real-time -->
+        </div>
+      </section>
+
+      <!-- =================================================================== -->
+      <!-- TAB 3: ANNOUNCEMENTS & UPDATES MANAGER (nexus_announcements)        -->
+      <!-- =================================================================== -->
+      <section id="tab-announcements" class="studio-section space-y-6">
+        <div>
+          <h1 class="text-2xl sm:text-3xl font-extrabold tracking-tight">Announcements & Updates</h1>
+          <p class="text-xs sm:text-sm text-slate-400 mt-1">Publish news, patch notes, and bug-fix alerts directly onto the main NexusOS Command Center.</p>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+          <!-- Create Announcement Form -->
+          <form onsubmit="publishAnnouncement(event)" class="glass-panel rounded-2xl p-6 space-y-4 self-start">
+            <h3 class="font-bold text-base flex items-center gap-2">
+              <i data-lucide="plus-circle" class="w-4 h-4 text-emerald-400"></i>
+              Publish New Announcement
+            </h3>
+
+            <div>
+              <label class="text-xs font-mono uppercase text-slate-400 block mb-1.5">Title *</label>
+              <input type="text" id="ann-title" required placeholder="e.g., Audio Bug Fixed & New Tracks!"
+                class="w-full px-3.5 py-2.5 rounded-xl bg-slate-950/90 border border-slate-700 text-sm outline-none focus:border-cyan-400">
+            </div>
+
+            <div>
+              <label class="text-xs font-mono uppercase text-slate-400 block mb-1.5">Tag / Badge</label>
+              <select id="ann-tag" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-950/90 border border-slate-700 text-sm outline-none focus:border-cyan-400">
+                <option value="UPDATE">UPDATE</option>
+                <option value="BUG FIX">BUG FIX</option>
+                <option value="EVENT">EVENT</option>
+                <option value="SYSTEM">SYSTEM</option>
+              </select>
+            </div>
+
+            <div>
+              <label class="text-xs font-mono uppercase text-slate-400 block mb-1.5">Description *</label>
+              <textarea id="ann-body" required rows="4" placeholder="Write details visible to all NexusOS visitors..."
+                class="w-full px-3.5 py-2.5 rounded-xl bg-slate-950/90 border border-slate-700 text-sm outline-none focus:border-cyan-400"></textarea>
+            </div>
+
+            <button type="submit" class="w-full py-3 rounded-xl bg-gradient-to-r from-cyan-500 to-emerald-500 text-slate-950 font-extrabold text-sm hover:opacity-95 transition">
+              Publish to NexusOS
+            </button>
+          </form>
+
+          <!-- Active Announcements List -->
+          <div class="lg:col-span-2 glass-panel rounded-2xl p-6 space-y-4">
+            <h3 class="font-bold text-base flex items-center justify-between">
+              <span>Live Published Announcements</span>
+              <span id="ann-active-count" class="text-xs font-mono px-2.5 py-0.5 rounded-full bg-emerald-500/20 text-emerald-400">0 Active</span>
+            </h3>
+            <div id="admin-announcements-list" class="space-y-3">
+              <!-- Populated dynamically -->
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- =================================================================== -->
+      <!-- TAB 4: CLOUD MEDIA MANAGER (nexus_media)                            -->
+      <!-- =================================================================== -->
+      <section id="tab-media" class="studio-section space-y-6">
+        <div>
+          <h1 class="text-2xl sm:text-3xl font-extrabold tracking-tight">Cloud Media Manager</h1>
+          <p class="text-xs sm:text-sm text-slate-400 mt-1">Push new songs and videos directly into every visitor's NexusOS Music & Video playlists.</p>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+          <!-- Add Cloud Audio Form -->
+          <form onsubmit="addCloudMediaItem(event, 'audio')" class="glass-panel rounded-2xl p-6 space-y-4">
+            <h3 class="font-bold text-base flex items-center gap-2 text-cyan-400">
+              <i data-lucide="music" class="w-5 h-5"></i>
+              Push Audio Track to Synth Music
+            </h3>
+            <div>
+              <label class="text-xs font-mono uppercase text-slate-400 block mb-1">Track Title *</label>
+              <input type="text" id="media-audio-title" required placeholder="e.g., CKay - Love Nwantiti"
+                class="w-full px-3.5 py-2 rounded-xl bg-slate-950/90 border border-slate-700 text-sm outline-none focus:border-cyan-400">
+            </div>
+            <div>
+              <label class="text-xs font-mono uppercase text-slate-400 block mb-1">Artist / Subtitle *</label>
+              <input type="text" id="media-audio-artist" required placeholder="e.g., Featured Owner Pick"
+                class="w-full px-3.5 py-2 rounded-xl bg-slate-950/90 border border-slate-700 text-sm outline-none focus:border-cyan-400">
+            </div>
+            <div>
+              <label class="text-xs font-mono uppercase text-slate-400 block mb-1">Direct MP3 / WAV / OGG URL *</label>
+              <input type="url" id="media-audio-url" required placeholder="https://files.catbox.moe/track.mp3"
+                class="w-full px-3.5 py-2 rounded-xl bg-slate-950/90 border border-slate-700 text-sm outline-none focus:border-cyan-400">
+            </div>
+            <button type="submit" class="w-full py-2.5 rounded-xl bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-bold text-sm transition">
+              Add Audio to NexusOS
+            </button>
+          </form>
+
+          <!-- Add Cloud Video Form -->
+          <form onsubmit="addCloudMediaItem(event, 'video')" class="glass-panel rounded-2xl p-6 space-y-4">
+            <h3 class="font-bold text-base flex items-center gap-2 text-emerald-400">
+              <i data-lucide="play-circle" class="w-5 h-5"></i>
+              Push Video to Holo Theatre
+            </h3>
+            <div>
+              <label class="text-xs font-mono uppercase text-slate-400 block mb-1">Video Title *</label>
+              <input type="text" id="media-video-title" required placeholder="e.g., Official Music Video / Tutorial"
+                class="w-full px-3.5 py-2 rounded-xl bg-slate-950/90 border border-slate-700 text-sm outline-none focus:border-emerald-400">
+            </div>
+            <div>
+              <label class="text-xs font-mono uppercase text-slate-400 block mb-1">Category / Channel *</label>
+              <input type="text" id="media-video-meta" required placeholder="e.g., Music Stream • HD"
+                class="w-full px-3.5 py-2 rounded-xl bg-slate-950/90 border border-slate-700 text-sm outline-none focus:border-emerald-400">
+            </div>
+            <div>
+              <label class="text-xs font-mono uppercase text-slate-400 block mb-1">YouTube Link or Direct MP4 URL *</label>
+              <input type="url" id="media-video-url" required placeholder="https://youtu.be/HnaJyrdL0ic"
+                class="w-full px-3.5 py-2 rounded-xl bg-slate-950/90 border border-slate-700 text-sm outline-none focus:border-emerald-400">
+            </div>
+            <button type="submit" class="w-full py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-sm transition">
+              Add Video to NexusOS
+            </button>
+          </form>
+        </div>
+
+        <!-- Existing Cloud Media Library -->
+        <div class="glass-panel rounded-2xl p-6 space-y-4">
+          <h3 class="font-bold text-base">Active Cloud Media Library</h3>
+          <div id="admin-media-list" class="grid grid-cols-1 md:grid-cols-2 gap-3">
+            <!-- Populated dynamically -->
+          </div>
+        </div>
+      </section>
+
+      <!-- =================================================================== -->
+      <!-- TAB 5: ADMIN SETTINGS & CONNECTION GUIDE                            -->
+      <!-- =================================================================== -->
+      <section id="tab-settings" class="studio-section space-y-6">
+        <div>
+          <h1 class="text-2xl sm:text-3xl font-extrabold tracking-tight">Security & Connection Guide</h1>
+          <p class="text-xs sm:text-sm text-slate-400 mt-1">Manage your Master Admin PIN and verify how NexusOS and Admin Studio sync together.</p>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+          <!-- Change Master Admin PIN -->
+          <div class="glass-panel rounded-2xl p-6 space-y-5">
+            <h3 class="font-bold text-base flex items-center gap-2">
+              <i data-lucide="key-round" class="w-5 h-5 text-cyan-400"></i>
+              Change Master Admin PIN / Password
+            </h3>
+
+            <form onsubmit="updateMasterPin(event)" class="space-y-4">
+              <div>
+                <label class="text-xs font-mono uppercase text-slate-400 block mb-1.5">New Master PIN or Password *</label>
+                <input type="text" id="new-master-pin" required minlength="4" placeholder="Enter new PIN (min 4 characters)"
+                  class="w-full px-4 py-2.5 rounded-xl bg-slate-950/90 border border-slate-700 text-sm font-mono outline-none focus:border-cyan-400">
+              </div>
+              <button type="submit" class="px-5 py-2.5 rounded-xl bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-bold text-sm transition">
+                Save New PIN
+              </button>
+            </form>
+
+            <div class="pt-4 border-t border-slate-800 space-y-2">
+              <p class="text-xs font-mono uppercase text-slate-400">Active Sync Engine Status</p>
+              <div id="settings-connection-card" class="p-4 rounded-xl bg-slate-950/80 border border-emerald-500/30 flex items-center gap-3">
+                <span class="w-3 h-3 rounded-full bg-emerald-400 animate-pulse"></span>
+                <div>
+                  <p id="conn-engine-title" class="text-sm font-bold text-emerald-400">Checking connection...</p>
+                  <p id="conn-engine-desc" class="text-xs text-slate-400">Verifying Firebase Cloud & Local Bridge availability.</p>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Step-by-Step Hosting & Sync Guide -->
+          <div class="glass-panel rounded-2xl p-6 space-y-4">
+            <h3 class="font-bold text-base flex items-center gap-2 text-emerald-400">
+              <i data-lucide="globe" class="w-5 h-5"></i>
+              How to Host & Connect Worldwide (Step-by-Step)
+            </h3>
+
+            <ol class="space-y-3 text-xs text-slate-300 leading-relaxed list-decimal list-inside">
+              <li class="p-3 rounded-xl bg-slate-900/60 border border-slate-800">
+                <strong class="text-cyan-400">Same-Browser Instant Testing:</strong> Open <code class="text-emerald-300">index.html</code> (NexusOS) in one tab and <code class="text-emerald-300">admin_studio.html</code> in another tab. Both automatically sync via Firebase Cloud or the shared local bridge!
+              </li>
+              <li class="p-3 rounded-xl bg-slate-900/60 border border-slate-800">
+                <strong class="text-cyan-400">Create a Free Firebase Project:</strong> Go to <em>console.firebase.google.com</em>, create a project, enable <strong>Firestore Database</strong> and <strong>Anonymous Authentication</strong>, and copy your <code class="text-emerald-300">firebaseConfig</code> object.
+              </li>
+              <li class="p-3 rounded-xl bg-slate-900/60 border border-slate-800">
+                <strong class="text-cyan-400">Host Both Files Together:</strong> Upload both <code class="text-emerald-300">index.html</code> and <code class="text-emerald-300">admin_studio.html</code> to <strong>Firebase Hosting</strong>, <strong>Vercel</strong>, or <strong>Netlify</strong> with the same Firebase config so messages, replies, announcements, and media sync anywhere in the world.
+              </li>
+            </ol>
+          </div>
+        </div>
+      </section>
+
+    </main>
+  </div>
+
+  <!-- ======================================================================= -->
+  <!-- FIREBASE FIRESTORE + SHARED LOCAL BRIDGE SYNC ARCHITECTURE              -->
+  <!-- ======================================================================= -->
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+    import { getAuth, signInAnonymously, signInWithCustomToken, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+    import {
+      getFirestore, collection, doc, addDoc, getDoc, setDoc, updateDoc, deleteDoc, onSnapshot, serverTimestamp
+    } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+    // =========================================================================
+    // CLOUD CONFIGURATION (Paste your Firebase config here for cross-device sync)
+    // =========================================================================
+    const CUSTOM_APP_ID = 'nexus-os-prod';
+    const CUSTOM_FIREBASE_CONFIG = null; // e.g. { apiKey: "...", authDomain: "...", projectId: "...", ... }
+
+    const appId = typeof __app_id !== 'undefined' ? __app_id : CUSTOM_APP_ID;
+    const firebaseConfig = typeof __firebase_config !== 'undefined' ? JSON.parse(__firebase_config) : CUSTOM_FIREBASE_CONFIG;
+
+    let db = null;
+    let auth = null;
+    let currentUser = null;
+    let useFirebase = false;
+    let usePythonServer = false;
+    let pythonPollTimer = null;
+    const lastPythonHashes = { msg: '', ann: '', media: '', status: '' };
+
+    // Shared localStorage bridge key so multi-tab browser previews also sync seamlessly
+    const LOCAL_BRIDGE_KEY = 'nexus_shared_cloud_db';
+
+    function getLocalBridge() {
+      const fallback = {
+        nexus_messages: [],
+        nexus_announcements: [],
+        nexus_media: [],
+        nexus_system_status: {
+          mode: 'Online',
+          banner: 'All NexusOS systems operational.',
+          updatedAtMs: Date.now()
+        }
+      };
+      try {
+        const raw = localStorage.getItem(LOCAL_BRIDGE_KEY);
+        return raw ? { ...fallback, ...JSON.parse(raw) } : fallback;
+      } catch (e) {
+        return fallback;
+      }
+    }
+
+    function saveLocalBridge(data) {
+      localStorage.setItem(LOCAL_BRIDGE_KEY, JSON.stringify(data));
+      syncFromLocalBridge();
+    }
+
+    function syncFromLocalBridge() {
+      const store = getLocalBridge();
+      window.onMessagesUpdated(store.nexus_messages || []);
+      window.onAnnouncementsUpdated(store.nexus_announcements || []);
+      window.onMediaUpdated(store.nexus_media || []);
+      window.onSystemStatusUpdated(store.nexus_system_status || { mode: 'Online', banner: '' });
+    }
+
+    // Listen to storage events across browser tabs
+    window.addEventListener('storage', (e) => {
+      if (e.key === LOCAL_BRIDGE_KEY && !useFirebase && !usePythonServer) {
+        syncFromLocalBridge();
+      }
+    });
+
+    async function syncFromPythonServer(force = false) {
+      try {
+        const res = await fetch('/api/sync', { cache: 'no-store' });
+        if (!res.ok) return false;
+        const store = await res.json();
+
+        const msgJson = JSON.stringify(store.nexus_messages || []);
+        if (force || msgJson !== lastPythonHashes.msg) {
+          lastPythonHashes.msg = msgJson;
+          window.onMessagesUpdated(store.nexus_messages || []);
+        }
+
+        const annJson = JSON.stringify(store.nexus_announcements || []);
+        if (force || annJson !== lastPythonHashes.ann) {
+          lastPythonHashes.ann = annJson;
+          window.onAnnouncementsUpdated(store.nexus_announcements || []);
+        }
+
+        const mediaJson = JSON.stringify(store.nexus_media || []);
+        if (force || mediaJson !== lastPythonHashes.media) {
+          lastPythonHashes.media = mediaJson;
+          window.onMediaUpdated(store.nexus_media || []);
+        }
+
+        const statusJson = JSON.stringify(store.nexus_system_status || {});
+        if (force || statusJson !== lastPythonHashes.status) {
+          lastPythonHashes.status = statusJson;
+          window.onSystemStatusUpdated(store.nexus_system_status || { mode: 'Online', banner: '' });
+        }
+        return true;
+      } catch (e) {
+        return false;
+      }
+    }
+
+    function setConnectionBadges(isCloud, title, desc) {
+      const dot = document.getElementById('sidebar-sync-dot');
+      const label = document.getElementById('sidebar-sync-label');
+      const pill = document.getElementById('footer-mode-pill');
+      const cTitle = document.getElementById('conn-engine-title');
+      const cDesc = document.getElementById('conn-engine-desc');
+
+      if (dot) dot.className = `w-2 h-2 rounded-full ${isCloud ? 'bg-emerald-400 animate-pulse' : 'bg-cyan-400 animate-pulse'}`;
+      if (label) label.textContent = isCloud ? (usePythonServer ? 'PYTHON SERVER LIVE' : 'FIREBASE LIVE') : 'LOCAL BRIDGE';
+      if (pill) pill.textContent = isCloud ? (usePythonServer ? 'PYTHON API' : 'FIREBASE CLOUD') : 'LOCAL BRIDGE';
+      if (cTitle) cTitle.textContent = title;
+      if (cDesc) cDesc.textContent = desc;
+    }
+
+    async function initStudioBackend() {
+      if (!firebaseConfig) {
+        // Try Python Unified Sync Server first when served over HTTP
+        if (window.location.protocol.startsWith('http')) {
+          const ok = await syncFromPythonServer(true);
+          if (ok) {
+            usePythonServer = true;
+            useFirebase = false;
+            setConnectionBadges(
+              true,
+              'Python Unified Sync Server Active',
+              'Real-time bidirectional sync via server.py & nexus_db.json (no Firebase required).'
+            );
+            pythonPollTimer = setInterval(() => syncFromPythonServer(false), 2500);
+            return;
+          }
+        }
+
+        useFirebase = false;
+        setConnectionBadges(
+          false,
+          'Local Multi-Tab Bridge Active',
+          'Synced via nexus_shared_cloud_db. Start server.py or add Firebase config to sync across devices.'
+        );
+        syncFromLocalBridge();
+        return;
+      }
+
+      try {
+        const app = initializeApp(firebaseConfig);
+        db = getFirestore(app);
+        auth = getAuth(app);
+
+        // Rule 3: Authenticate before any Firestore query
+        if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+          await signInWithCustomToken(auth, __initial_auth_token);
+        } else {
+          await signInAnonymously(auth);
+        }
+
+        onAuthStateChanged(auth, (user) => {
+          currentUser = user;
+          if (user) {
+            useFirebase = true;
+            setConnectionBadges(
+              true,
+              'Firebase Firestore Cloud Connected',
+              `Real-time bidirectional sync active on App ID: ${appId}`
+            );
+            attachFirestoreListeners();
+          }
+        });
+      } catch (err) {
+        console.error('Firebase connection failed, falling back to Local Bridge:', err);
+        useFirebase = false;
+        setConnectionBadges(
+          false,
+          'Local Multi-Tab Bridge Active',
+          'Running in offline/local preview mode.'
+        );
+        syncFromLocalBridge();
+      }
+    }
+
+    // Rule 1 & Rule 2: Public shared paths under /artifacts/{appId}/public/data/{collectionName}
+    // Simple collection() queries sorted in JavaScript memory
+    function attachFirestoreListeners() {
+      if (!db || !currentUser) return;
+
+      // 1. nexus_messages
+      const msgCol = collection(db, 'artifacts', appId, 'public', 'data', 'nexus_messages');
+      onSnapshot(msgCol, (snap) => {
+        const list = [];
+        snap.forEach(d => list.push({ id: d.id, ...d.data() }));
+        list.sort((a, b) => (b.createdAtMs || 0) - (a.createdAtMs || 0));
+        window.onMessagesUpdated(list);
+      }, (err) => console.error('Messages snapshot error:', err));
+
+      // 2. nexus_announcements
+      const annCol = collection(db, 'artifacts', appId, 'public', 'data', 'nexus_announcements');
+      onSnapshot(annCol, (snap) => {
+        const list = [];
+        snap.forEach(d => list.push({ id: d.id, ...d.data() }));
+        list.sort((a, b) => (b.createdAtMs || 0) - (a.createdAtMs || 0));
+        window.onAnnouncementsUpdated(list);
+      }, (err) => console.error('Announcements snapshot error:', err));
+
+      // 3. nexus_media
+      const mediaCol = collection(db, 'artifacts', appId, 'public', 'data', 'nexus_media');
+      onSnapshot(mediaCol, (snap) => {
+        const list = [];
+        snap.forEach(d => list.push({ id: d.id, ...d.data() }));
+        list.sort((a, b) => (b.createdAtMs || 0) - (a.createdAtMs || 0));
+        window.onMediaUpdated(list);
+      }, (err) => console.error('Media snapshot error:', err));
+
+      // 4. nexus_system_status
+      const statusDoc = doc(db, 'artifacts', appId, 'public', 'data', 'nexus_system_status', 'main');
+      onSnapshot(statusDoc, (snap) => {
+        if (snap.exists()) {
+          window.onSystemStatusUpdated(snap.data());
+        } else {
+          window.onSystemStatusUpdated({ mode: 'Online', banner: 'All NexusOS systems operational.' });
+        }
+      }, (err) => console.error('System status snapshot error:', err));
+    }
+
+    // =========================================================================
+    // EXPOSED CRUD OPERATIONS (FIRESTORE + LOCAL BRIDGE DUAL SUPPORT)
+    // =========================================================================
+
+    // Update Message Status ('Pending', 'In Progress', 'Fixed')
+    window.cloudUpdateMessageStatus = async function (msgId, newStatus) {
+      if (useFirebase && db && currentUser) {
+        const ref = doc(db, 'artifacts', appId, 'public', 'data', 'nexus_messages', msgId);
+        await updateDoc(ref, { status: newStatus, updatedAtMs: Date.now() });
+      } else if (usePythonServer) {
+        await fetch(`/api/messages/${encodeURIComponent(msgId)}`, {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ status: newStatus })
+        });
+        await syncFromPythonServer(true);
+      } else {
+        const store = getLocalBridge();
+        const item = store.nexus_messages.find(m => m.id === msgId);
+        if (item) item.status = newStatus;
+        saveLocalBridge(store);
+      }
+    };
+
+    // Send Owner Reply to a Message
+    window.cloudSendOwnerReply = async function (msgId, replyText, markFixed = false) {
+      const updates = {
+        reply: replyText,
+        repliedAtMs: Date.now()
+      };
+      if (markFixed) updates.status = 'Fixed';
+
+      if (useFirebase && db && currentUser) {
+        const ref = doc(db, 'artifacts', appId, 'public', 'data', 'nexus_messages', msgId);
+        await updateDoc(ref, updates);
+      } else if (usePythonServer) {
+        await fetch(`/api/messages/${encodeURIComponent(msgId)}`, {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(updates)
+        });
+        await syncFromPythonServer(true);
+      } else {
+        const store = getLocalBridge();
+        const item = store.nexus_messages.find(m => m.id === msgId);
+        if (item) Object.assign(item, updates);
+        saveLocalBridge(store);
+      }
+    };
+
+    // Delete Message
+    window.cloudDeleteMessage = async function (msgId) {
+      if (useFirebase && db && currentUser) {
+        const ref = doc(db, 'artifacts', appId, 'public', 'data', 'nexus_messages', msgId);
+        await deleteDoc(ref);
+      } else if (usePythonServer) {
+        await fetch(`/api/messages/${encodeURIComponent(msgId)}`, { method: 'DELETE' });
+        await syncFromPythonServer(true);
+      } else {
+        const store = getLocalBridge();
+        store.nexus_messages = store.nexus_messages.filter(m => m.id !== msgId);
+        saveLocalBridge(store);
+      }
+    };
+
+    // Create Announcement
+    window.cloudCreateAnnouncement = async function ({ title, tag, body }) {
+      const payload = {
+        title,
+        tag,
+        body,
+        createdAtMs: Date.now()
+      };
+      if (useFirebase && db && currentUser) {
+        const col = collection(db, 'artifacts', appId, 'public', 'data', 'nexus_announcements');
+        await addDoc(col, { ...payload, createdAt: serverTimestamp() });
+      } else if (usePythonServer) {
+        await fetch('/api/announcements', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload)
+        });
+        await syncFromPythonServer(true);
+      } else {
+        const store = getLocalBridge();
+        store.nexus_announcements.unshift({ id: 'ann_' + Date.now(), ...payload });
+        saveLocalBridge(store);
+      }
+    };
+
+    // Delete Announcement
+    window.cloudDeleteAnnouncement = async function (annId) {
+      if (useFirebase && db && currentUser) {
+        const ref = doc(db, 'artifacts', appId, 'public', 'data', 'nexus_announcements', annId);
+        await deleteDoc(ref);
+      } else if (usePythonServer) {
+        await fetch(`/api/announcements/${encodeURIComponent(annId)}`, { method: 'DELETE' });
+        await syncFromPythonServer(true);
+      } else {
+        const store = getLocalBridge();
+        store.nexus_announcements = store.nexus_announcements.filter(a => a.id !== annId);
+        saveLocalBridge(store);
+      }
+    };
+
+    // Add Cloud Media (Audio or Video)
+    window.cloudAddMedia = async function ({ mediaType, title, subtitle, url }) {
+      const payload = {
+        mediaType, // 'audio' or 'video'
+        title,
+        subtitle,
+        artist: subtitle,
+        meta: subtitle,
+        url,
+        createdAtMs: Date.now()
+      };
+
+      if (useFirebase && db && currentUser) {
+        // Mirror to nexus_tracks / nexus_videos and link ID so deletes stay in sync
+        const legacyColName = mediaType === 'audio' ? 'nexus_tracks' : 'nexus_videos';
+        const legacyCol = collection(db, 'artifacts', appId, 'public', 'data', legacyColName);
+        const legacyRef = await addDoc(legacyCol, { ...payload, createdAt: serverTimestamp() });
+
+        const mediaCol = collection(db, 'artifacts', appId, 'public', 'data', 'nexus_media');
+        await addDoc(mediaCol, { ...payload, createdAt: serverTimestamp(), legacyColName, legacyDocId: legacyRef.id });
+      } else if (usePythonServer) {
+        await fetch('/api/media', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload)
+        });
+        await syncFromPythonServer(true);
+      } else {
+        const store = getLocalBridge();
+        store.nexus_media.unshift({ id: 'med_' + Date.now(), ...payload });
+        saveLocalBridge(store);
+      }
+    };
+
+    // Delete Cloud Media
+    window.cloudDeleteMedia = async function (mediaId) {
+      if (useFirebase && db && currentUser) {
+        const ref = doc(db, 'artifacts', appId, 'public', 'data', 'nexus_media', mediaId);
+        const snap = await getDoc(ref);
+        if (snap.exists()) {
+          const data = snap.data();
+          if (data.legacyColName && data.legacyDocId) {
+            const legacyRef = doc(db, 'artifacts', appId, 'public', 'data', data.legacyColName, data.legacyDocId);
+            await deleteDoc(legacyRef).catch(() => {});
+          }
+        }
+        await deleteDoc(ref);
+      } else if (usePythonServer) {
+        await fetch(`/api/media/${encodeURIComponent(mediaId)}`, { method: 'DELETE' });
+        await syncFromPythonServer(true);
+      } else {
+        const store = getLocalBridge();
+        store.nexus_media = store.nexus_media.filter(m => m.id !== mediaId);
+        saveLocalBridge(store);
+      }
+    };
+
+    // Save System Status
+    window.cloudUpdateSystemStatus = async function ({ mode, banner }) {
+      const payload = {
+        mode,
+        banner,
+        updatedAtMs: Date.now()
+      };
+      if (useFirebase && db && currentUser) {
+        const ref = doc(db, 'artifacts', appId, 'public', 'data', 'nexus_system_status', 'main');
+        await setDoc(ref, payload, { merge: true });
+      } else if (usePythonServer) {
+        await fetch('/api/system-status', {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload)
+        });
+        await syncFromPythonServer(true);
+      } else {
+        const store = getLocalBridge();
+        store.nexus_system_status = payload;
+        saveLocalBridge(store);
+      }
+    };
+
+    initStudioBackend();
+  </script>
+
+  <!-- ======================================================================= -->
+  <!-- UI CONTROLLER, SECURITY GATE & INTERACTIVE HANDLERS                     -->
+  <!-- ======================================================================= -->
+  <script>
+    // Master PIN Management (Defaults accept '1234' or 'admin2026' until customized)
+    const PIN_STORAGE_KEY = 'nexus_admin_custom_pin';
+    let cachedMessages = [];
+    let activeMessageFilter = 'All';
+    let selectedSystemMode = 'Online';
+
+    function escapeHtml(str) {
+      if (!str) return '';
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    function showToast(msg, icon = 'check-circle') {
+      const container = document.getElementById('toast-container');
+      const el = document.createElement('div');
+      el.className = 'glass-panel px-4 py-3 rounded-xl border border-cyan-500/40 shadow-xl flex items-center gap-2.5 text-xs font-semibold text-slate-100 pointer-events-auto transform transition-all duration-300 translate-y-2 opacity-0';
+      el.innerHTML = `<i data-lucide="${icon}" class="w-4 h-4 text-cyan-400"></i><span>${escapeHtml(msg)}</span>`;
+      container.appendChild(el);
+      lucide.createIcons();
+
+      requestAnimationFrame(() => el.classList.remove('translate-y-2', 'opacity-0'));
+      setTimeout(() => {
+        el.classList.add('opacity-0', 'translate-y-2');
+        setTimeout(() => el.remove(), 300);
+      }, 3000);
+    }
+
+    // -------------------------------------------------------------------------
+    // 1. SECURITY & PIN LOCK SCREEN LOGIC
+    // -------------------------------------------------------------------------
+    function handleAdminLogin(e) {
+      e.preventDefault();
+      const entered = document.getElementById('admin-pin-input').value.trim();
+      const customPin = localStorage.getItem(PIN_STORAGE_KEY);
+
+      const isValid = customPin
+        ? entered === customPin
+        : (entered === '1234' || entered === 'admin2026');
+
+      if (isValid) {
+        document.getElementById('login-error-msg').classList.add('hidden');
+        document.getElementById('lock-screen').classList.add('hidden');
+        document.getElementById('studio-app').classList.remove('hidden');
+        sessionStorage.setItem('nexus_studio_unlocked', 'true');
+        showToast('Admin Studio Unlocked', 'shield-check');
+      } else {
+        document.getElementById('login-error-msg').classList.remove('hidden');
+        document.getElementById('admin-pin-input').value = '';
+      }
+    }
+
+    function lockStudio() {
+      sessionStorage.removeItem('nexus_studio_unlocked');
+      document.getElementById('admin-pin-input').value = '';
+      document.getElementById('studio-app').classList.add('hidden');
+      document.getElementById('lock-screen').classList.remove('hidden');
+      showToast('Admin Studio Locked', 'lock');
+    }
+
+    function updateMasterPin(e) {
+      e.preventDefault();
+      const newPin = document.getElementById('new-master-pin').value.trim();
+      if (newPin.length < 4) return showToast('PIN must be at least 4 characters', 'alert-circle');
+      localStorage.setItem(PIN_STORAGE_KEY, newPin);
+      document.getElementById('new-master-pin').value = '';
+      showToast('Master Admin PIN updated successfully!', 'key-round');
+    }
+
+    // -------------------------------------------------------------------------
+    // 2. NAVIGATION & CLOCK
+    // -------------------------------------------------------------------------
+    function switchStudioTab(tabId) {
+      document.querySelectorAll('.studio-section').forEach(s => s.classList.remove('active'));
+      const target = document.getElementById(`tab-${tabId}`);
+      if (target) target.classList.add('active');
+
+      document.querySelectorAll('.nav-btn').forEach(btn => {
+        btn.classList.toggle('active', btn.dataset.tab === tabId);
+      });
+
+      document.getElementById('studio-sidebar').classList.add('-translate-x-full');
+    }
+
+    document.getElementById('mobile-nav-toggle').addEventListener('click', () => {
+      document.getElementById('studio-sidebar').classList.toggle('-translate-x-full');
+    });
+
+    function tickClock() {
+      const el = document.getElementById('studio-live-clock');
+      if (el) el.textContent = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+    }
+
+    // -------------------------------------------------------------------------
+    // 3. SYSTEM STATUS SWITCHER
+    // -------------------------------------------------------------------------
+    function selectSystemMode(mode) {
+      selectedSystemMode = mode;
+      ['Online', 'Fixing Bugs', 'Maintenance Mode'].forEach(m => {
+        const btn = document.getElementById(`mode-btn-${m}`);
+        if (!btn) return;
+        if (m === mode) {
+          btn.className = 'p-4 rounded-xl border-2 border-cyan-400 bg-cyan-500/15 text-left transition';
+        } else {
+          btn.className = 'p-4 rounded-xl border border-slate-700 bg-slate-900/50 text-left transition hover:border-slate-500';
+        }
+      });
+    }
+
+    async function saveSystemStatus() {
+      const banner = document.getElementById('system-banner-input').value.trim();
+      await window.cloudUpdateSystemStatus({ mode: selectedSystemMode, banner });
+      showToast(`System status set to ${selectedSystemMode}`, 'radio');
+    }
+
+    window.onSystemStatusUpdated = function (statusObj) {
+      const mode = statusObj.mode || 'Online';
+      selectedSystemMode = mode;
+      selectSystemMode(mode);
+
+      const pill = document.getElementById('current-status-pill');
+      if (pill) {
+        pill.textContent = `STATUS: ${mode.toUpperCase()}`;
+        if (mode === 'Online') {
+          pill.className = 'px-3 py-1 rounded-full text-xs font-mono font-bold bg-emerald-500/20 text-emerald-400 border border-emerald-500/40';
+        } else if (mode === 'Fixing Bugs') {
+          pill.className = 'px-3 py-1 rounded-full text-xs font-mono font-bold bg-amber-500/20 text-amber-400 border border-amber-500/40';
+        } else {
+          pill.className = 'px-3 py-1 rounded-full text-xs font-mono font-bold bg-rose-500/20 text-rose-400 border border-rose-500/40';
+        }
+      }
+
+      const input = document.getElementById('system-banner-input');
+      if (input && document.activeElement !== input && statusObj.banner !== undefined) {
+        input.value = statusObj.banner;
+      }
+    };
+
+    // -------------------------------------------------------------------------
+    // 4. INBOX & BUG FIX HELP DESK RENDERING & ACTIONS
+    // -------------------------------------------------------------------------
+    function normalizeMessageStatus(raw) {
+      if (!raw || raw === 'unread' || raw === 'Pending') return 'Pending';
+      if (raw === 'In Progress') return 'In Progress';
+      if (raw === 'Fixed' || raw === 'resolved') return 'Fixed';
+      return raw;
+    }
+
+    function setMessageFilter(filter) {
+      activeMessageFilter = filter;
+      document.querySelectorAll('.msg-filter-btn').forEach(btn => {
+        if (btn.dataset.filter === filter) {
+          btn.className = 'msg-filter-btn px-3.5 py-1.5 rounded-xl text-xs font-bold bg-cyan-500 text-slate-950 transition';
+        } else {
+          btn.className = 'msg-filter-btn px-3.5 py-1.5 rounded-xl text-xs font-bold glass-panel text-slate-300 hover:border-cyan-400 transition';
+        }
+      });
+      renderInboxMessages();
+    }
+
+    window.onMessagesUpdated = function (messages) {
+      cachedMessages = messages.map(m => ({
+        ...m,
+        normalizedStatus: normalizeMessageStatus(m.status)
+      }));
+
+      // Update KPIs
+      document.getElementById('kpi-total-messages').textContent = cachedMessages.length;
+      const pendingCount = cachedMessages.filter(m => m.normalizedStatus !== 'Fixed').length;
+      document.getElementById('kpi-pending-bugs').textContent = pendingCount;
+
+      const badge = document.getElementById('sidebar-pending-badge');
+      if (pendingCount > 0) {
+        badge.textContent = pendingCount;
+        badge.classList.remove('hidden');
+      } else {
+        badge.classList.add('hidden');
+      }
+
+      renderOverviewRecentMessages();
+      renderInboxMessages();
+    };
+
+    function getStatusBadgeHtml(status) {
+      if (status === 'Fixed') {
+        return `<span class="px-2.5 py-0.5 rounded-full text-[10px] font-mono font-bold bg-emerald-500/20 text-emerald-400 border border-emerald-500/40">FIXED</span>`;
+      }
+      if (status === 'In Progress') {
+        return `<span class="px-2.5 py-0.5 rounded-full text-[10px] font-mono font-bold bg-cyan-500/20 text-cyan-300 border border-cyan-500/40">IN PROGRESS</span>`;
+      }
+      return `<span class="px-2.5 py-0.5 rounded-full text-[10px] font-mono font-bold bg-amber-500/20 text-amber-400 border border-amber-500/40">PENDING</span>`;
+    }
+
+    function renderOverviewRecentMessages() {
+      const container = document.getElementById('overview-recent-messages');
+      const recent = cachedMessages.slice(0, 3);
+      if (recent.length === 0) {
+        container.innerHTML = `<p class="text-xs text-slate-500 italic">No messages received yet from NexusOS.</p>`;
+        return;
+      }
+
+      container.innerHTML = recent.map(m => `
+        <div class="p-3.5 rounded-xl bg-slate-900/60 border border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+          <div class="overflow-hidden">
+            <div class="flex items-center gap-2">
+              <span class="font-bold text-xs text-slate-100">${escapeHtml(m.name)}</span>
+              <span class="text-[11px] font-mono text-cyan-400">${escapeHtml(m.subject)}</span>
+            </div>
+            <p class="text-xs text-slate-400 truncate mt-0.5">${escapeHtml(m.message)}</p>
+          </div>
+          <div class="flex items-center gap-2 flex-shrink-0">
+            ${getStatusBadgeHtml(m.normalizedStatus)}
+            <button onclick="switchStudioTab('inbox')" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-[11px] font-semibold">Reply</button>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    function renderInboxMessages() {
+      const container = document.getElementById('inbox-messages-list');
+      const filtered = activeMessageFilter === 'All'
+        ? cachedMessages
+        : cachedMessages.filter(m => m.normalizedStatus === activeMessageFilter);
+
+      if (filtered.length === 0) {
+        container.innerHTML = `
+          <div class="glass-panel rounded-2xl p-10 text-center space-y-2">
+            <i data-lucide="inbox" class="w-8 h-8 text-slate-500 mx-auto"></i>
+            <p class="text-sm font-semibold text-slate-300">No messages in "${escapeHtml(activeMessageFilter)}"</p>
+            <p class="text-xs text-slate-500">Incoming messages & bug reports from NexusOS appear here in real time.</p>
+          </div>
+        `;
+        lucide.createIcons();
+        return;
+      }
+
+      container.innerHTML = filtered.map(m => {
+        const timeStr = m.createdAtMs ? new Date(m.createdAtMs).toLocaleString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }) : 'Just now';
+        return `
+          <div class="glass-panel rounded-2xl p-5 sm:p-6 space-y-4 border border-slate-800 hover:border-slate-700 transition">
+            <!-- Header Row -->
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-800/80 pb-3">
+              <div>
+                <div class="flex flex-wrap items-center gap-2">
+                  <h4 class="font-bold text-base text-white">${escapeHtml(m.name)}</h4>
+                  <span class="text-xs font-mono text-slate-400">(${escapeHtml(m.email)})</span>
+                  <span class="px-2.5 py-0.5 rounded-md text-[11px] font-mono bg-slate-800 text-cyan-300">${escapeHtml(m.subject)}</span>
+                </div>
+                <p class="text-[11px] font-mono text-slate-500 mt-1">Received: ${timeStr}</p>
+              </div>
+
+              <!-- Status Dropdown & Delete -->
+              <div class="flex items-center gap-2 self-start sm:self-auto">
+                ${getStatusBadgeHtml(m.normalizedStatus)}
+                <select onchange="handleStatusChange('${m.id}', this.value)"
+                  class="px-3 py-1.5 rounded-xl bg-slate-950 border border-slate-700 text-xs font-semibold outline-none focus:border-cyan-400">
+                  <option value="Pending" ${m.normalizedStatus === 'Pending' ? 'selected' : ''}>Pending</option>
+                  <option value="In Progress" ${m.normalizedStatus === 'In Progress' ? 'selected' : ''}>In Progress</option>
+                  <option value="Fixed" ${m.normalizedStatus === 'Fixed' ? 'selected' : ''}>Fixed</option>
+                </select>
+                <button onclick="handleDeleteMessage('${m.id}')" class="p-2 rounded-xl bg-rose-500/15 hover:bg-rose-500/25 text-rose-400 transition" title="Delete Message">
+                  <i data-lucide="trash-2" class="w-4 h-4"></i>
+                </button>
+              </div>
+            </div>
+
+            <!-- User Message Body -->
+            <div class="p-4 rounded-xl bg-slate-950/70 border border-slate-800/90 text-sm text-slate-200 leading-relaxed">
+              ${escapeHtml(m.message)}
+            </div>
+
+            <!-- Existing Owner Reply Preview (if any) -->
+            ${m.reply ? `
+              <div class="p-3.5 rounded-xl bg-emerald-500/10 border-l-4 border-emerald-400 space-y-1">
+                <p class="text-[11px] font-mono font-bold text-emerald-400">LIVE OWNER REPLY SENT TO USER:</p>
+                <p class="text-xs text-slate-200">${escapeHtml(m.reply)}</p>
+              </div>
+            ` : ''}
+
+            <!-- Send / Update Owner Reply Box -->
+            <div class="flex flex-col sm:flex-row gap-2.5 pt-1">
+              <input type="text" id="reply-input-${m.id}" value="${escapeHtml(m.reply || '')}"
+                placeholder="Write a live reply to ${escapeHtml(m.name)} (visible immediately on NexusOS)..."
+                class="flex-1 px-4 py-2.5 rounded-xl bg-slate-950/90 border border-slate-700 text-xs outline-none focus:border-cyan-400">
+              <button onclick="handleSendReply('${m.id}', false)" class="px-4 py-2.5 rounded-xl bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-bold text-xs transition whitespace-nowrap">
+                Send Reply
+              </button>
+              <button onclick="handleSendReply('${m.id}', true)" class="px-4 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-xs transition whitespace-nowrap">
+                Reply & Mark Fixed
+              </button>
+            </div>
+          </div>
+        `;
+      }).join('');
+      lucide.createIcons();
+    }
+
+    async function handleStatusChange(msgId, newStatus) {
+      await window.cloudUpdateMessageStatus(msgId, newStatus);
+      showToast(`Status updated to ${newStatus}`, 'check-circle');
+    }
+
+    async function handleSendReply(msgId, markFixed) {
+      const input = document.getElementById(`reply-input-${msgId}`);
+      const text = input ? input.value.trim() : '';
+      if (!text) return showToast('Enter a reply message first', 'alert-circle');
+      await window.cloudSendOwnerReply(msgId, text, markFixed);
+      showToast(markFixed ? 'Reply sent & marked Fixed!' : 'Live reply sent to user!', 'send');
+    }
+
+    async function handleDeleteMessage(msgId) {
+      await window.cloudDeleteMessage(msgId);
+      showToast('Message deleted', 'trash-2');
+    }
+
+    // -------------------------------------------------------------------------
+    // 5. ANNOUNCEMENTS MANAGER
+    // -------------------------------------------------------------------------
+    async function publishAnnouncement(e) {
+      e.preventDefault();
+      const title = document.getElementById('ann-title').value.trim();
+      const tag = document.getElementById('ann-tag').value;
+      const body = document.getElementById('ann-body').value.trim();
+      if (!title || !body) return;
+
+      await window.cloudCreateAnnouncement({ title, tag, body });
+      e.target.reset();
+      showToast('Announcement published live!', 'megaphone');
+    }
+
+    window.onAnnouncementsUpdated = function (items) {
+      document.getElementById('kpi-announcements').textContent = items.length;
+      document.getElementById('ann-active-count').textContent = `${items.length} Active`;
+
+      const container = document.getElementById('admin-announcements-list');
+      if (items.length === 0) {
+        container.innerHTML = `<p class="text-xs text-slate-500 italic">No active announcements. Publish one on the left!</p>`;
+        return;
+      }
+
+      container.innerHTML = items.map(item => `
+        <div class="p-4 rounded-xl bg-slate-900/70 border border-slate-800 flex items-start justify-between gap-3">
+          <div class="space-y-1">
+            <div class="flex items-center gap-2">
+              <span class="px-2 py-0.5 rounded text-[10px] font-mono font-bold bg-cyan-500/20 text-cyan-300 border border-cyan-500/30">
+                ${escapeHtml(item.tag || 'UPDATE')}
+              </span>
+              <h4 class="font-bold text-sm text-white">${escapeHtml(item.title)}</h4>
+            </div>
+            <p class="text-xs text-slate-400 leading-relaxed">${escapeHtml(item.body)}</p>
+          </div>
+          <button onclick="handleDeleteAnnouncement('${item.id}')" class="p-2 rounded-lg bg-rose-500/15 hover:bg-rose-500/25 text-rose-400 flex-shrink-0 transition" title="Remove">
+            <i data-lucide="trash-2" class="w-4 h-4"></i>
+          </button>
+        </div>
+      `).join('');
+      lucide.createIcons();
+    };
+
+    async function handleDeleteAnnouncement(id) {
+      await window.cloudDeleteAnnouncement(id);
+      showToast('Announcement removed', 'trash-2');
+    }
+
+    // -------------------------------------------------------------------------
+    // 6. CLOUD MEDIA MANAGER
+    // -------------------------------------------------------------------------
+    async function addCloudMediaItem(e, mediaType) {
+      e.preventDefault();
+      if (mediaType === 'audio') {
+        const title = document.getElementById('media-audio-title').value.trim();
+        const subtitle = document.getElementById('media-audio-artist').value.trim();
+        const url = document.getElementById('media-audio-url').value.trim();
+        await window.cloudAddMedia({ mediaType: 'audio', title, subtitle, url });
+        e.target.reset();
+        showToast('Audio track pushed to NexusOS!', 'music');
+      } else {
+        const title = document.getElementById('media-video-title').value.trim();
+        const subtitle = document.getElementById('media-video-meta').value.trim();
+        const url = document.getElementById('media-video-url').value.trim();
+        await window.cloudAddMedia({ mediaType: 'video', title, subtitle, url });
+        e.target.reset();
+        showToast('Video pushed to Holo Theatre!', 'play-circle');
+      }
+    }
+
+    window.onMediaUpdated = function (items) {
+      document.getElementById('kpi-media-count').textContent = items.length;
+      const container = document.getElementById('admin-media-list');
+
+      if (items.length === 0) {
+        container.innerHTML = `<p class="text-xs text-slate-500 italic col-span-2">No cloud media added yet. Use the forms above to push tracks or videos.</p>`;
+        return;
+      }
+
+      container.innerHTML = items.map(m => {
+        const isAudio = m.mediaType === 'audio';
+        return `
+          <div class="p-4 rounded-xl bg-slate-900/70 border border-slate-800 flex items-center justify-between gap-3">
+            <div class="flex items-center gap-3 overflow-hidden">
+              <div class="w-10 h-10 rounded-xl ${isAudio ? 'bg-cyan-500/20 text-cyan-400' : 'bg-emerald-500/20 text-emerald-400'} flex items-center justify-center flex-shrink-0">
+                <i data-lucide="${isAudio ? 'music' : 'play-circle'}" class="w-5 h-5"></i>
+              </div>
+              <div class="overflow-hidden">
+                <p class="text-xs font-bold text-white truncate">${escapeHtml(m.title)}</p>
+                <p class="text-[11px] text-slate-400 truncate">${escapeHtml(m.subtitle || m.artist || '')}</p>
+                <p class="text-[10px] font-mono text-slate-500 truncate">${escapeHtml(m.url)}</p>
+              </div>
+            </div>
+            <button onclick="handleDeleteMedia('${m.id}')" class="p-2 rounded-lg bg-rose-500/15 hover:bg-rose-500/25 text-rose-400 flex-shrink-0 transition" title="Delete Media">
+              <i data-lucide="trash-2" class="w-4 h-4"></i>
+            </button>
+          </div>
+        `;
+      }).join('');
+      lucide.createIcons();
+    };
+
+    async function handleDeleteMedia(id) {
+      await window.cloudDeleteMedia(id);
+      showToast('Cloud media item deleted', 'trash-2');
+    }
+
+    // -------------------------------------------------------------------------
+    // WINDOW INITIALIZATION
+    // -------------------------------------------------------------------------
+    window.onload = function () {
+      lucide.createIcons();
+      tickClock();
+      setInterval(tickClock, 1000);
+
+      // Restore session unlock if active in current tab
+      if (sessionStorage.getItem('nexus_studio_unlocked') === 'true') {
+        document.getElementById('lock-screen').classList.add('hidden');
+        document.getElementById('studio-app').classList.remove('hidden');
+      }
+    };
+  </script>
+</body>
+</html>
